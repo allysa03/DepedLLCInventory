@@ -1,0 +1,612 @@
+@page "/counter/ris-ics-par"
+@using System.Collections.Generic
+@using System.Linq
+@using System
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@using Microsoft.Maui.Storage
+@using Microsoft.Maui.ApplicationModel
+@inject NavigationManager Navigation
+
+<PageTitle>RIS / ICS / PAR</PageTitle>
+
+<!-- Main container -->
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+    <!-- Page header -->
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">RIS / ICS / PAR Documents</h1>
+            <p class="text-xs text-gray-500">DepEd Division of Lapu-Lapu City &mdash; Supply &amp; Property Management</p>
+        </div>
+        <button class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 flex items-center gap-1.5 shadow-md hover:shadow-lg"
+                @onclick="OpenNewDocModal">
+            + Generate Document
+        </button>
+    </div>
+
+    <!-- Toolbar for search + filters -->
+    <div class="flex items-center gap-2 mb-4">
+
+        <!-- Search -->
+        <div class="relative">
+            <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></span>
+            <input style="width: 28rem;"
+                   class="pl-8 pr-3 py-1.5 border-2 border-gray-300 rounded-lg text-xs bg-white text-gray-800 text-left
+              focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                   type="text"
+                   placeholder="Search by ID, office, or officer..."
+                   @bind="searchTerm"
+                   @bind:event="oninput" />
+        </div>
+
+        <!-- Spacer -->
+        <div class="flex-1"></div>
+
+        <!-- Filters -->
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white
+                   focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="typeFilter" @bind:after="ApplyFilters">
+            <option value="">All Types</option>
+            <option value="RIS">RIS</option>
+            <option value="ICS">ICS</option>
+            <option value="PAR">PAR</option>
+        </select>
+
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white
+                   focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="statusFilter" @bind:after="ApplyFilters">
+            <option value="">All Status</option>
+            <option value="Draft">Draft</option>
+            <option value="Issued">Issued</option>
+            @* <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option> *@
+        </select>
+
+    </div>
+
+    <!-- Documents Table -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-xs">
+                <thead>
+                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Document ID</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Type</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Office / Department</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Items</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Date</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Status</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @if (displayedDocs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-12">
+                                <div class="flex flex-col items-center justify-center text-gray-400">
+                                    <span class="bi bi-inbox text-4xl mb-2"></span>
+                                    <p class="text-sm font-medium">No documents found</p>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var doc in displayedDocs)
+                        {
+                            <tr class="transition-all duration-200 hover:bg-blue-50 hover:shadow-sm group">
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="font-bold text-[rgb(5,39,103)] font-mono text-xs tracking-wide">@doc.DocumentId</span>
+                                </td>
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="@TypeBadgeClass(doc.DocumentType) px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">@doc.DocumentType</span>
+                                </td>
+                                <td class="px-3 py-2.5 text-gray-700 border-r border-gray-50">@doc.Office</td>
+                                <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                    <strong class="text-gray-800">@doc.ItemCount</strong>
+                                </td>
+                                <td class="px-3 py-2.5 text-gray-600 border-r border-gray-50">@doc.DateCreated.ToString("MMM dd, yyyy")</td>
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="@StatusBadgeClass(doc.Status) px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">@doc.Status</span>
+                                </td>
+                                <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button @onclick="() => OpenViewModal(doc)"
+                                                class="px-2 py-1 bg-blue-500 text-white rounded text-[10px] font-medium hover:bg-blue-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            View
+                                        </button>
+                                        <button @onclick="() => OpenDeleteModal(doc)"
+                                                class="px-2 py-1 bg-red-500 text-white rounded text-[10px] font-medium hover:bg-red-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Table footer -->
+        <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
+            <div class="flex items-center gap-1">
+                <span class="bi bi-info-circle"></span>
+                <span>Total Documents: <strong class="text-[rgb(5,39,103)]">@displayedDocs.Count</strong></span>
+            </div>
+            @* <span class="bi bi-info-circle"></span>
+            <span>Total Documents: <strong class="text-[rgb(5,39,103)]">@displayedDocs.Count</strong></span> *@
+        </div>
+    </div>
+
+</div><!-- end main container -->
+<!-- MODALfor Generate New Document -->
+@if (showNewDocModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-file-earmark-plus"></span>
+                    Generate New Document
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseNewDocModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-gray-500 mb-4">Select the document type and requesting office to open the form.</p>
+
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Document Type *</label>
+                    <select @bind="newDocType"
+                            class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all">
+                        <option value="">— Select type —</option>
+                        <option value="RIS">RIS — Requisition and Issue Slip</option>
+                        <option value="ICS">ICS — Inventory Custodian Slip</option>
+                        <option value="PAR">PAR — Property Acknowledgement Receipt</option>
+                    </select>
+                    @if (!string.IsNullOrEmpty(newDocType))
+                    {
+                        <p class="mt-1 text-[10px] text-gray-400 italic">@DocTypeHint(newDocType)</p>
+                    }
+                </div>
+
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Office / Department *</label>
+                    <select @bind="newDocOffice"
+                            class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all">
+                        <option value="">— Select office —</option>
+                        @foreach (var o in OfficeList)
+                        {
+                            <option value="@o">@o</option>
+                        }
+                    </select>
+                </div>
+
+                @if (showNewDocError)
+                {
+                    <div class="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+                        <span class="bi bi-exclamation-triangle-fill"></span>
+                        Please select both a document type and an office.
+                    </div>
+                }
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseNewDocModal">
+                        Cancel
+                    </button>
+                    <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="NavigateToForm">
+                        Continue →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- MODAL for View Document -->
+@if (showViewModal && selectedDoc != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+
+            <!-- Header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-file-earmark-text"></span>
+                    @selectedDoc.DocumentId
+                    <span class="@TypeBadgeClass(selectedDoc.DocumentType) px-2 py-0.5 rounded text-[10px] font-bold uppercase">@selectedDoc.DocumentType</span>
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseViewModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <!-- Info strip -->
+            <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 grid grid-cols-3 gap-4 flex-shrink-0">
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Office</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedDoc.Office</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Status</span>
+                    <span class="@StatusBadgeClass(selectedDoc.Status) px-2 py-0.5 rounded text-[10px] font-bold uppercase">@selectedDoc.Status</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Date Created</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedDoc.DateCreated.ToString("MMMM dd, yyyy")</span>
+                </div>
+                @if (!string.IsNullOrEmpty(selectedDoc.RequestingOfficer))
+                {
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Requesting Officer</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedDoc.RequestingOfficer</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(selectedDoc.Supplier))
+                {
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Supplier</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedDoc.Supplier</span>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(selectedDoc.Purpose))
+                {
+                    <div class="col-span-3">
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Purpose</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedDoc.Purpose</span>
+                    </div>
+                }
+            </div>
+
+            <!-- Scrollable body -->
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1"> 
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10 w-8">#</th>
+                                    <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Item / Description</th>
+                                    <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit</th>
+                                    <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Qty</th>
+                                    <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Stock No.</th>
+                                    <th class="px-2 py-2 text-right font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit Cost</th>
+                                    <th class="px-2 py-2 text-right font-semibold text-[10px] text-white uppercase tracking-wider @(selectedDoc.DocumentType != "RIS" ? "border-r border-white/10" : "")">Total</th>
+                                    @if (selectedDoc.DocumentType != "RIS")
+                                    {
+                                        <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider">Serial No.</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @if (!selectedDoc.Items.Any())
+                                {
+                                    <tr>
+                                        <td colspan="8" class="text-center py-8 text-gray-400">
+                                            <span class="bi bi-inbox text-3xl block mb-2"></span>
+                                            <p class="text-xs">No items recorded</p>
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @for (int i = 0; i < selectedDoc.Items.Count; i++)
+                                    {
+                                        var item = selectedDoc.Items[i];
+                                        var num = i + 1;
+                                        <tr class="hover:bg-blue-50 transition-colors">
+                                            <td class="px-2 py-2 text-center text-gray-400 border-r border-gray-50">@num</td>
+                                            <td class="px-2 py-2 border-r border-gray-50">
+                                                <strong class="text-gray-800 block">@item.ItemName</strong>
+                                                @if (!string.IsNullOrEmpty(item.Description))
+                                                {
+                                                    <span class="text-gray-500 text-[10px]">@item.Description</span>
+                                                }
+                                            </td>
+                                            <td class="px-2 py-2 text-gray-600 border-r border-gray-50">@item.Unit</td>
+                                            <td class="px-2 py-2 text-center border-r border-gray-50">
+                                                <strong class="text-gray-800">@item.QuantityIssued</strong>
+                                            </td>
+                                            <!-- Stock No. immediately after Qty -->
+                                            <td class="px-2 py-2 border-r border-gray-50">
+                                                @if (!string.IsNullOrEmpty(item.StockNo))
+                                                {
+                                                    <span class="font-mono text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">@item.StockNo</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-gray-300">—</span>
+                                                }
+                                            </td>
+                                            <td class="px-2 py-2 text-right text-gray-700 border-r border-gray-50">₱@item.UnitCost.ToString("N2")</td>
+                                            <td class="px-2 py-2 text-right font-bold text-[rgb(5,39,103)] @(selectedDoc.DocumentType != "RIS" ? "border-r border-gray-50" : "")">
+                                                ₱@item.TotalCost.ToString("N2")
+                                            </td>
+                                            @if (selectedDoc.DocumentType != "RIS")
+                                            {
+                                                <td class="px-2 py-2">
+                                                    @* SerialNumber will be added when ICS/PAR models are built *@
+                                                    <span class="text-gray-300">—</span>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                            @if (selectedDoc.Items.Any())
+                            {
+                                <tfoot>
+                                    <tr class="bg-blue-50">
+                                        <!-- # + Item + Unit + Qty + StockNo + UnitCost = 6 cols before Total -->
+                                        <td colspan="6"
+                                            class="px-2 py-2 text-right text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider border-t-2 border-[rgb(5,39,103)]">
+                                            Grand Total
+                                        </td>
+                                        <td class="px-2 py-2 text-right font-bold text-[rgb(5,39,103)] border-t-2 border-[rgb(5,39,103)]">
+                                            ₱@selectedDoc.Items.Sum(x => x.TotalCost).ToString("N2")
+                                        </td>
+                                        @if (selectedDoc.DocumentType != "RIS")
+                                        {
+                                            <!-- Serial No. column -->
+                                            <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                        }
+                                    </tr>
+                                </tfoot>
+                            }
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end gap-2 flex-shrink-0">
+                <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                        @onclick="CloseViewModal">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- MODALfor Delete Confirmation -->
+@if (showDeleteModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <div class="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    Confirm Delete
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseDeleteModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <div class="mb-3 px-3 py-2 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p class="text-xs text-gray-800 m-0">
+                        Are you sure you want to delete
+                        <strong class="text-red-600">@docToDelete?.DocumentId</strong>?
+                        This action cannot be undone.
+                    </p>
+                </div>
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseDeleteModal">
+                        Cancel
+                    </button>
+                    <button class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="DoDelete">
+                        <span class="bi bi-trash-fill"></span>
+                        Delete Document
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+
+@code {
+
+    // ── State ──
+    private List<RisIcsParDocument> allDocs = new();
+    private List<RisIcsParDocument> displayedDocs = new();
+
+    // ── Filters ──
+    private string _search = "";
+    private string searchTerm
+    {
+        get => _search;
+        set { _search = value; ApplyFilters(); }
+    }
+    private string typeFilter = "";
+    private string statusFilter = "";
+
+    // ── Modal flags ──
+    private bool showNewDocModal = false;
+    private bool showViewModal = false;
+    private bool showDeleteModal = false;
+    private bool showNewDocError = false;
+
+    // ── Selected records ──
+    private RisIcsParDocument? selectedDoc = null;
+    private RisIcsParDocument? docToDelete = null;
+
+    // ── New doc form ──
+    private string newDocType = "";
+    private string newDocOffice = "";
+
+    // ── Office list ──
+    private static readonly List<string> OfficeList = new()
+    {
+        "Accounting Division",
+        "Budget Division",
+        "Cash Division",
+        "Human Resource Management Division (HRMD)",
+        "Curriculum Implementation Division (CID)",
+        "School Governance and Operations Division (SGOD)",
+        "Planning and Research Division",
+        "ICT Unit",
+        "Supply and Property Management Unit",
+        "General Services Unit",
+        "Records Division",
+        "Legal Unit",
+        "Public Affairs Unit"
+    };
+
+    protected override void OnInitialized()
+    {
+        allDocs = new List<RisIcsParDocument>
+    {
+        new()
+        {
+            DocumentId        = "RIS-2025-001",
+            DocumentType      = "RIS",
+            Office            = "ICT Unit",
+            ItemCount         = 3,
+            DateCreated       = DateTime.Now.AddDays(-5),
+            Status            = "Issued",
+            Purpose           = "Provision of office supplies for CVIRAA 2026",
+            Supplier          = "CEBU EDUCATIONAL SUPPLY",
+            RequestingOfficer = "JULIE ANN E. PATRICIO",
+            Items = new()
+            {
+                new RisItem { ItemName = "Bondpaper, Long, 70 gsm",  Description = "80gsm, 500 sheets/ream", Unit = "ream", QuantityRequired = 8,  QuantityIssued = 8,  UnitCost = 250, StockNo = "8"  },
+                new RisItem { ItemName = "Crayons, Non-Toxic, 16's", Description = "Assorted colors",        Unit = "box",  QuantityRequired = 50, QuantityIssued = 50, UnitCost = 85,  StockNo = "50" },
+                new RisItem { ItemName = "Permanent Marker, black",  Description = "0.5mm, waterproof",      Unit = "box",  QuantityRequired = 5,  QuantityIssued = 5,  UnitCost = 120, StockNo = "5"  },
+            }
+        },
+        new()
+        {
+            DocumentId        = "ICS-2025-001",
+            DocumentType      = "ICS",
+            Office            = "Accounting Division",
+            ItemCount         = 2,
+            DateCreated       = DateTime.Now.AddDays(-3),
+            Status            = "Issued",
+            Purpose           = "Provision of furniture for Accounting Division",
+            Supplier          = "METRO FURNITURE INC.",
+            RequestingOfficer = "MARIA T. REYES",
+            Items = new()
+            {
+                new RisItem { ItemName = "Office Chair Executive", Description = "Ergonomic, mesh back",  Unit = "unit", QuantityRequired = 2, QuantityIssued = 2, UnitCost = 15000, StockNo = "ICS-001" },
+                new RisItem { ItemName = "Office Desk L-Shape",    Description = "Wooden, 1.5m x 1.2m", Unit = "unit", QuantityRequired = 1, QuantityIssued = 1, UnitCost = 12000, StockNo = "ICS-002" },
+            }
+        },
+        new()
+        {
+            DocumentId        = "PAR-2025-001",
+            DocumentType      = "PAR",
+            Office            = "Curriculum Implementation Division (CID)",
+            ItemCount         = 2,
+            DateCreated       = DateTime.Now.AddDays(-1),
+            Status            = "Draft",
+            Purpose           = "Provision of ICT equipment for CID operations",
+            Supplier          = "LENOVO AUTHORIZED RESELLER",
+            RequestingOfficer = "JOSE P. DELA CRUZ",
+            Items = new()
+            {
+                new RisItem { ItemName = "Laptop Dell Latitude 5420", Description = "Core i5, 8GB RAM, 256GB SSD", Unit = "unit", QuantityRequired = 3, QuantityIssued = 3, UnitCost = 58000, StockNo = "PAR-001" },
+                new RisItem { ItemName = "Wireless Mouse",            Description = "Logitech M185",               Unit = "unit", QuantityRequired = 3, QuantityIssued = 3, UnitCost = 650,   StockNo = "PAR-002" },
+            }
+        }
+    };
+
+        ApplyFilters();
+    }
+
+    // ── Filter logic ──
+    private void ApplyFilters()
+    {
+        displayedDocs = allDocs
+            .Where(d =>
+                (string.IsNullOrEmpty(searchTerm) ||
+                 d.DocumentId.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 d.Office.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 (d.RequestingOfficer ?? "").Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(typeFilter) || d.DocumentType == typeFilter)
+                && (string.IsNullOrEmpty(statusFilter) || d.Status == statusFilter)
+            )
+            .OrderByDescending(d => d.DateCreated)
+            .ToList();
+    }
+
+    // ── Modal: Generate Document ──
+    private void OpenNewDocModal() { newDocType = ""; newDocOffice = ""; showNewDocError = false; showNewDocModal = true; }
+    private void CloseNewDocModal() { showNewDocModal = false; showNewDocError = false; }
+    private void NavigateToForm()
+    {
+        if (string.IsNullOrEmpty(newDocType) || string.IsNullOrEmpty(newDocOffice))
+        {
+            showNewDocError = true;
+            return;
+        }
+        var enc = Uri.EscapeDataString(newDocOffice);
+        var url = newDocType switch
+        {
+            "RIS" => $"/requisition-form?department={enc}",
+            "ICS" => $"/ics-form?department={enc}",
+            "PAR" => $"/par-form?department={enc}",
+            _ => $"/requisition-form?department={enc}"
+        };
+        Navigation.NavigateTo(url);
+    }
+
+    // ── Modal: View ──
+    private void OpenViewModal(RisIcsParDocument doc) { selectedDoc = doc; showViewModal = true; }
+    private void CloseViewModal() { showViewModal = false; selectedDoc = null; }
+
+    // ── Modal: Delete ──
+    private void OpenDeleteModal(RisIcsParDocument doc) { docToDelete = doc; showDeleteModal = true; }
+    private void CloseDeleteModal() { showDeleteModal = false; docToDelete = null; }
+    private void DoDelete()
+    {
+        if (docToDelete != null) { allDocs.Remove(docToDelete); ApplyFilters(); }
+        CloseDeleteModal();
+    }
+
+    // ── Badge helpers ──
+    private static string TypeBadgeClass(string t) => t switch
+    {
+        "RIS" => "bg-blue-100 text-blue-800",
+        "ICS" => "bg-purple-100 text-purple-800",
+        "PAR" => "bg-red-100 text-red-800",
+        _ => "bg-gray-100 text-gray-600"
+    };
+
+    private static string StatusBadgeClass(string s) => s switch
+    {
+        "Draft" => "bg-gray-100 text-gray-600",
+        "Issued" => "bg-green-100 text-green-800",
+        "Approved" => "bg-emerald-100 text-emerald-800",
+        "Rejected" => "bg-red-100 text-red-800",
+        _ => "bg-gray-100 text-gray-600"
+    };
+
+    private static string DocTypeHint(string t) => t switch
+    {
+        "RIS" => "For consumable supplies and materials.",
+        "ICS" => "For semi-expendable property items.",
+        "PAR" => "For non-expendable / accountable property.",
+        _ => ""
+    };
+}

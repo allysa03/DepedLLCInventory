@@ -1,0 +1,840 @@
+@page "/account-list"
+@using DepEdLLC.Services
+@using DepEdLLC.Models
+@inject AccountingService AccountingService
+@inject NavigationManager Navigation
+@inject UACSServices UACSServices
+
+<PageTitle>Accountings - Account List - DepEd Lapu-Lapu Division</PageTitle>
+
+<div>
+    <!-- Header -->
+    <div class="header">
+        <h1>Accountings</h1>
+        <div class="header-actions">
+            <input type="text" 
+                   class="search-input" 
+                   placeholder="Search accounts..." 
+                   @bind="searchTerm" 
+                   @bind:event="oninput" />
+            <button class="btn btn-primary" @onclick="OpenCreateModal">
+                <span>📋</span> Create Account
+            </button>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[#052767]"></div>
+            <p class="mt-4 text-gray-600">Loading accounts...</p>
+        </div>
+    }
+    else if (accounts.Count == 0)
+    {
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+            <h4 class="text-lg font-semibold text-blue-800 mb-2">No Accounts Found</h4>
+            <p class="text-blue-600">There are currently no accounting records in the system.</p>
+        </div>
+    }
+    else
+    {
+        <!-- Accounts Table -->
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="text-center">Account Code</th>
+                        <th>Title</th>
+                        <th class="text-center">Date Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var account in PaginatedAccounts)
+                    {
+                        <tr style="cursor: pointer;" @onclick="() => ViewDetails(account.Id)">
+                            <td class="text-center"><strong>@account.AccountCode</strong></td>
+                            <td>
+                                <strong>@account.Title</strong>
+                                @if (!string.IsNullOrWhiteSpace(account.Description))
+                                {
+                                    <br />
+                                    <small style="color: #6b7280;">@account.Description</small>
+                                }
+                            </td>
+                            <td class="text-center">@account.DateCreated?.ToString("MMMM dd, yyyy")</td>
+                            @* <td class="text-center"><strong>₱@account.Cost.ToString("N2")</strong></td> *@
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Controls -->
+        @if (TotalPages > 1)
+        {
+            <div class="pagination-wrapper">
+                <div class="pagination-info">
+                    Showing @((currentPage - 1) * itemsPerPage + 1) to @Math.Min(currentPage * itemsPerPage, FilteredAccounts.Count) of @FilteredAccounts.Count entries
+                </div>
+                <div class="pagination-controls">
+                    <button class="pagination-btn" 
+                            @onclick="FirstPage" 
+                            disabled="@(currentPage == 1)">
+                        ⟪
+                    </button>
+                    <button class="pagination-btn" 
+                            @onclick="PreviousPage" 
+                            disabled="@(currentPage == 1)">
+                        ‹
+                    </button>
+
+                    @for (int i = StartPage; i <= EndPage; i++)
+                    {
+                        var pageNum = i;
+                        <button class="pagination-btn @(currentPage == pageNum ? "active" : "")" 
+                                @onclick="() => GoToPage(pageNum)">
+                            @pageNum
+                        </button>
+                    }
+
+                    <button class="pagination-btn" 
+                            @onclick="NextPage" 
+                            disabled="@(currentPage == TotalPages)">
+                        ›
+                    </button>
+                    <button class="pagination-btn" 
+                            @onclick="LastPage" 
+                            disabled="@(currentPage == TotalPages)">
+                        ⟫
+                    </button>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Create Account Modal -->
+@if (showCreateModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5); position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1050; overflow-y: auto; padding: 10px 0;" @onclick="CloseCreateModal">
+        <div style="max-width: 42rem; margin: 10px auto; display: block;" @onclick:stopPropagation>
+            <div class="bg-white rounded-xl shadow-2xl" style="max-height: 95vh; display: flex; flex-direction: column;">
+                <!-- Modal Header -->
+                <div class="bg-[#052767] px-6 py-4 flex justify-between items-center rounded-t-xl" style="flex-shrink: 0;">
+                    <h5 class="text-xl font-bold text-white flex items-center gap-2">
+                        Create New Account
+                    </h5>
+                    <button type="button" 
+                            class="text-white hover:text-gray-200 transition-colors text-2xl leading-none" 
+                            style="background: none; border: none; cursor: pointer;"
+                            @onclick="CloseCreateModal"
+                            @onclick:stopPropagation>
+                        &times;
+                    </button>
+                </div>
+
+                <!-- Modal Body -->
+                <div class="p-6" style="flex: 1; overflow-y: auto; min-height: 0;">
+                    <div class="space-y-4">
+                        <!-- Purchase Order Selection -->
+                        @* <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                Select Purchase Order <span class="text-red-500">*</span>
+                            </label>
+                            <select class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20" 
+                                    @bind="selectedPOId">
+                                <option value="0">-- Select a Purchase Order --</option>
+                                @foreach (var po in availablePurchaseOrders)
+                                {
+                                    <option value="@po.Id">@po.PONumber - @po.Description (₱@po.TotalAmount.ToString("N2"))</option>
+                                }
+                            </select>
+                            <small class="text-gray-500 text-xs mt-1 block">Only purchase orders without accounts are shown</small>
+                        </div> *@
+
+                        <!-- Account Title -->
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                Account Title <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" 
+                                   class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20" 
+                                   @bind="newAccountTitle"
+                                   @bind:event="oninput"
+                                   placeholder="Enter account title" />
+                        </div>
+
+                        <!-- Category and Cost Row -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-2">
+                                    UACS Sub-Object Code <span class="text-red-500">*</span>
+                                </label>
+                               <select class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20" @bind="targetUACSID">
+                                    <option value="" class="text-center">-- Select UACS Code --</option>
+                                    @foreach (var uacsCode in UACSDropDownDapper)
+                                    {
+                                        <option value="@uacsCode.Id">@uacsCode.UacsCode</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-2">
+                                    RCA Code <span class="text-red-500">*</span>
+                                </label>
+                                <div>
+                                    <input type="text" 
+                                           class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20"
+                                           @bind="targetRCACode"
+                                           @bind:event="oninput"
+                                           placeholder="12345678" />
+                                </div>
+                            </div>
+                             <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-2">
+                                    Is IUs? <span class="text-red-500">*</span>
+                                </label>
+                                <select class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20"
+                                        @bind="isIUsString">
+                                    <option value="">-- Select Option --</option>
+                                    <option value="true">Implementing Unit</option>
+                                    <option value="false">Non-Implementing Unit</option>
+                                </select>
+                            </div> 
+                        </div>
+
+                        <!-- Description -->
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Description</label>
+                            <textarea class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-[#052767] focus:ring-2 focus:ring-[#052767] focus:ring-opacity-20" 
+                                      rows="3" 
+                                      @bind="newAccountDescription" 
+                                      placeholder="Enter account description"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-200 rounded-b-xl" style="flex-shrink: 0;">
+                    <button type="button" 
+                            class="px-4 py-2 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-100 transition-colors" 
+                            @onclick="CloseCreateModal"
+                            @onclick:stopPropagation>
+                        Cancel
+                    </button>
+                    <button type="button" 
+                            class="px-4 py-2 bg-[#052767] text-white font-semibold rounded-lg hover:bg-[#041e52] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                            @onclick="SaveAccount"
+                            @onclick:stopPropagation
+                            disabled="@(!IsValidAccount())">
+                        Create Account
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- View Details Modal -->
+@if (selectedAccount != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5); position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1050; overflow-y: auto; padding: 20px 0;" @onclick="CloseModal">
+        <div style="max-width: 42rem; margin: 20px auto; display: block;" @onclick:stopPropagation>
+            <div class="bg-white rounded-xl shadow-2xl">
+                <!-- Modal Header -->
+                <div class="bg-gradient-to-r from-[#052767] to-[#041e52] px-6 py-4 flex justify-between items-center rounded-t-xl">
+                    <h5 class="text-xl font-bold text-white">Account Details</h5>
+                    <button type="button" 
+                            class="text-white hover:text-gray-200 transition-colors text-2xl leading-none" 
+                            style="background: none; border: none; cursor: pointer;"
+                            @onclick="CloseModal"
+                            @onclick:stopPropagation>
+                        &times;
+                    </button>
+                </div>
+
+                <!-- Modal Body -->
+                <div class="p-6" style="max-height: 60vh; overflow-y: auto;">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Title:</label>
+                            <p class="text-gray-900">@selectedAccount.Title</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">RCA Code:</label>
+                            <p class="text-gray-900">@selectedAccount.RcaCode</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">UACS Code:</label>
+                            <p class="text-gray-900">@selectedAccount.UacsCode</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Account Code:</label>
+                            <p>
+                                <span class="inline-block bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-semibold">
+                                    @selectedAccount.AccountCode
+                                </span>
+                            </p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Account Type:</label>
+                            <p>
+                                <span class="inline-block bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-semibold">
+                                    @selectedAccount.UnitType
+                                </span>
+                            </p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Date Created:</label>
+                            <p>
+                                <span class="inline-block bg-gray-100 text-black-800 px-3 py-1 rounded-full text-sm font-semibold">
+                                    @selectedAccount.DateCreated?.ToString("MMMM dd, yyyy")
+                                </span>
+                            </p>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Description:</label>
+                            <p class="text-gray-900">@selectedAccount.Description</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="bg-gray-50 px-6 py-4 flex justify-end border-t border-gray-200 rounded-b-xl">
+                    <button type="button" 
+                            class="px-6 py-2 bg-gray-600 text-white font-semibold rounded-lg hover:bg-gray-700 transition-colors" 
+                            @onclick="CloseModal"
+                            @onclick:stopPropagation>
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    /* Header section - title area with bottom border */
+    .header {
+        margin-top: 1rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid #e9ecef;
+        padding-top: 0.5rem;
+        padding-bottom: 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 60px;
+    }
+
+    /* Page title styling */
+    .header h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: rgb(5, 39, 103);
+        letter-spacing: -0.5px;
+        line-height: 1.2;
+    }
+
+    .header-actions {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    /* Button styling */
+    .btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .btn-primary {
+        background: rgb(5, 39, 103);
+        color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background: rgb(3, 30, 80);
+        box-shadow: 0 2px 8px rgba(5, 39, 103, 0.3);
+    }
+
+    /* Table wrapper - white background with shadow and scroll */
+    .table-wrapper {
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        overflow-x: auto;
+        overflow-y: visible;
+        border: 1px solid #e9ecef;
+    }
+
+    /* Table base styling */
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    /* Header cells - dark background with white text */
+    th {
+        background: rgb(5, 39, 103);
+        padding: 0.75rem 0.65rem;
+        text-align: left;
+        font-weight: 600;
+        font-size: 0.8rem;
+        color: white;
+        white-space: nowrap;
+        border: none;
+        min-width: 70px;
+    }
+
+    /* Data cells styling */
+    td {
+        padding: 0.65rem 0.65rem;
+        border-bottom: 1px solid #f1f3f5;
+        color: #2c3e50;
+        font-size: 0.8rem;
+    }
+
+    /* Row transition effect */
+    tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    /* Row hover state */
+    tbody tr:hover {
+        background: #f8f9fa;
+    }
+
+    /* Alternating row colors */
+    tbody tr:nth-child(even) {
+        background: #fafbfc;
+    }
+
+    tbody tr:nth-child(even):hover {
+        background: #f0f2f5;
+    }
+
+    /* Last row clean appearance */
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    /* Badge base styling */
+    .badge {
+        padding: 0.3rem 0.5rem;
+        border-radius: 3px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        display: inline-block;
+        white-space: nowrap;
+    }
+
+    /* Status badges */
+    .status-completed {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .status-active {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .status-in-progress {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .status-recurring {
+        background: #e0e7ff;
+        color: #4338ca;
+    }
+
+    .status-cancelled {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    /* Action buttons */
+    .action-btn {
+        background: none;
+        border: none;
+        color: rgb(5, 39, 103);
+        cursor: pointer;
+        font-size: 0.8rem;
+        padding: 0.2rem 0.6rem;
+        transition: all 0.2s ease;
+        font-weight: 500;
+    }
+
+    .action-btn:hover {
+        color: rgb(3, 30, 80);
+        text-decoration: underline;
+    }
+
+    /* Search Input */
+    .search-input {
+        padding: 0.5rem 1rem;
+        border: 2px solid #e9ecef;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        min-width: 250px;
+        transition: all 0.3s ease;
+    }
+
+    .search-input:focus {
+        outline: none;
+        border-color: rgb(5, 39, 103);
+        box-shadow: 0 0 0 3px rgba(5, 39, 103, 0.1);
+    }
+
+    .search-input::placeholder {
+        color: #9ca3af;
+    }
+
+    /* Pagination Wrapper */
+    .pagination-wrapper {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem;
+        background: white;
+        border-top: 1px solid #e9ecef;
+        border-radius: 0 0 6px 6px;
+        margin-top: -1px;
+    }
+
+    .pagination-info {
+        font-size: 0.85rem;
+        color: #6b7280;
+    }
+
+    .pagination-controls {
+        display: flex;
+        gap: 0.25rem;
+        align-items: center;
+    }
+
+    .pagination-btn {
+        padding: 0.4rem 0.7rem;
+        border: 1px solid #e9ecef;
+        background: white;
+        color: rgb(5, 39, 103);
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        min-width: 35px;
+    }
+
+    .pagination-btn:hover:not(:disabled) {
+        background: rgb(5, 39, 103);
+        color: white;
+        border-color: rgb(5, 39, 103);
+    }
+
+    .pagination-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .pagination-btn.active {
+        background: rgb(5, 39, 103);
+        color: white;
+        border-color: rgb(5, 39, 103);
+        font-weight: 600;
+    }
+
+    @@media (max-width: 768px) {
+        .pagination-wrapper {
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .search-input {
+            min-width: 200px;
+        }
+    }
+</style>
+
+@code {
+    private List<AccountingRecord> accounts = new();
+    private AccountingRecord? selectedAccount = null;
+    private bool isLoading = true;
+    private string searchTerm = string.Empty;
+
+
+    // Pagination
+    private int currentPage = 1;
+    private int itemsPerPage = 10;
+
+    // Create Account Modal
+    private bool showCreateModal = false;
+    private int selectedPOId = 0;
+    private string newAccountTitle = string.Empty;
+    private string newAccountDescription = string.Empty;
+    private string newAccountCategory = string.Empty;
+    private string? isIUsString = null;
+    private DateTime newAccountDate = DateTime.Now;
+    private string newAccountStatus = "Active";
+
+    // Sample Purchase Orders without accounts
+    private List<PurchaseOrderModel> availablePurchaseOrders = new();
+    private List<UACSDropDownDapper> UACSDropDownDapper = new();
+    private int? targetUACSID = null;
+    private string targetRCACode = "12345678";
+
+    private class PurchaseOrderModel
+    {
+        public int Id { get; set; }
+        public string PONumber { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public decimal TotalAmount { get; set; }
+    }
+    private bool? GetIsIUs()
+    {
+        if (string.IsNullOrEmpty(isIUsString))
+            return null;
+        return isIUsString == "true";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAccounts();
+        UACSDropDownDapper = await UACSServices.UACSDropDownDapper();
+        // LoadAvailablePurchaseOrders();
+    }
+
+    private async Task LoadAccounts()
+    {
+        isLoading = true;
+        try
+        {
+            accounts = await AccountingService.GetAllAccountingRecordsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading accounts: {ex.Message}");
+            accounts = new List<AccountingRecord>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // private void LoadAvailablePurchaseOrders()
+    // {
+    //     Sample purchase orders without accounts
+    //     availablePurchaseOrders = new List<PurchaseOrderModel>
+    //     {
+    //         new PurchaseOrderModel { Id = 1, PONumber = "PO-2024-006", Description = "Office Chairs and Desks", TotalAmount = 125000.00m },
+    //         new PurchaseOrderModel { Id = 2, PONumber = "PO-2024-007", Description = "IT Hardware and Accessories", TotalAmount = 285000.00m },
+    //         new PurchaseOrderModel { Id = 3, PONumber = "PO-2024-008", Description = "Cleaning Supplies", TotalAmount = 45000.00m },
+    //         new PurchaseOrderModel { Id = 4, PONumber = "PO-2024-009", Description = "Projectors and Audio Equipment", TotalAmount = 180000.00m },
+    //         new PurchaseOrderModel { Id = 5, PONumber = "PO-2024-010", Description = "Office Supplies", TotalAmount = 32000.00m }
+    //     };
+    // }
+
+    private void OpenCreateModal()
+    {
+        showCreateModal = true;
+        // Reset form
+        // selectedPOId = 0;
+        // newAccountTitle = string.Empty;
+        // newAccountDescription = string.Empty;
+        // newAccountCategory = string.Empty;
+        // newAccountCost = 0;
+        // newAccountDate = DateTime.Now;
+        // newAccountStatus = "Active";
+    }
+
+    private void CloseCreateModal()
+    {
+        showCreateModal = false;
+    }
+
+    private bool IsValidAccount()
+    {
+        if (string.IsNullOrWhiteSpace(newAccountTitle))
+            return false;
+
+        if (string.IsNullOrWhiteSpace(targetRCACode))
+            return false;
+
+        return true;
+    }
+
+    private async Task SaveAccount()
+    {
+        if (!IsValidAccount())
+            return;
+
+        try
+        {
+
+            var newRecord = new AccoutingRecordCreate
+                {
+                    uacsCodeID = targetUACSID,
+                    acctTitle = newAccountTitle,
+                    rcaCode = targetRCACode,
+                    description = newAccountDescription,
+                    isIUs = GetIsIUs() ?? false
+                };
+            await AccountingService.AddAccountingRecordAsync(newRecord);
+
+            await LoadAccounts();
+            CloseCreateModal();
+
+            Console.WriteLine($"Account created successfully: {newRecord.acctTitle}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error creating account: {ex.Message}");
+        }
+    }
+
+    private List<AccountingRecord> FilteredAccounts
+    {
+        get
+        {
+            var filtered = accounts.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                filtered = filtered.Where(a =>
+                    a.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                    (a.Description?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+                // a.Category.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                    // a.Status.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return filtered.OrderByDescending(a => a.Title).ToList();
+        }
+    }
+
+    private List<AccountingRecord> PaginatedAccounts
+    {
+        get
+        {
+            return FilteredAccounts
+                .Skip((currentPage - 1) * itemsPerPage)
+                .Take(itemsPerPage)
+                .ToList();
+        }
+    }
+
+    private int TotalPages => (int)Math.Ceiling(FilteredAccounts.Count / (double)itemsPerPage);
+
+    private int StartPage
+    {
+        get
+        {
+            if (TotalPages <= 5)
+                return 1;
+
+            if (currentPage <= 3)
+                return 1;
+
+            if (currentPage >= TotalPages - 2)
+                return TotalPages - 4;
+
+            return currentPage - 2;
+        }
+    }
+
+    private int EndPage
+    {
+        get
+        {
+            if (TotalPages <= 5)
+                return TotalPages;
+
+            if (currentPage <= 3)
+                return 5;
+
+            if (currentPage >= TotalPages - 2)
+                return TotalPages;
+
+            return currentPage + 2;
+        }
+    }
+
+    private void FirstPage()
+    {
+        currentPage = 1;
+    }
+
+    private void LastPage()
+    {
+        currentPage = TotalPages;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+            currentPage++;
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+            currentPage--;
+    }
+
+    private void GoToPage(int page)
+    {
+        currentPage = page;
+    }
+
+    private async Task ViewDetails(int id)
+    {
+        selectedAccount = await AccountingService.GetAccountingRecordByIdAsync(id);
+    }
+
+    private void CloseModal()
+    {
+        selectedAccount = null;
+    }
+
+    private string GetStatusBadgeClass(string status)
+    {
+        return status switch
+        {
+            "Completed" => "bg-success text-white",
+            "In Progress" => "bg-warning text-dark",
+            "Recurring" => "bg-info text-white",
+            "Cancelled" => "bg-danger text-white",
+            _ => "bg-secondary text-white"
+        };
+    }
+
+    private string GetStatusBadgeClasses(string status)
+    {
+        return status switch
+        {
+            "Completed" => "bg-green-100 text-green-800",
+            "In Progress" => "bg-yellow-100 text-yellow-800",
+            "Recurring" => "bg-blue-100 text-blue-800",
+            "Cancelled" => "bg-red-100 text-red-800",
+            _ => "bg-gray-100 text-gray-800"
+        };
+    }
+}

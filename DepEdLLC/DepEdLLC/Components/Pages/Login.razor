@@ -1,0 +1,498 @@
+@page "/login"
+@layout LoginLayout
+@inject NavigationManager Navigation
+@inject DepEdLLC.Services.UserService UserService
+@using System.Security.Cryptography
+@using System.Text
+@using DepEdLLC
+
+<style>
+    /* Authorized access label */
+    .auth-label {
+        font-size: 0.6rem;
+        letter-spacing: 1.2px;
+        color: #9ca3af;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin: 0 0 0.6rem;
+        text-align: center;
+    }
+
+    /* Title */
+    .login-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: rgb(5, 39, 103);
+        margin: 0 0 0.3rem;
+        text-align: center;
+    }
+
+    /* Subtitle */
+    .login-subtitle {
+        color: #9ca3af;
+        font-size: 0.75rem;
+        margin: 0 0 1rem;
+        text-align: center;
+    }
+
+    /* Form group */
+    .form-group {
+        margin-bottom: 1rem;
+    }
+
+    /* Input label */
+    .input-label {
+        font-size: 0.65rem;
+        letter-spacing: 0.6px;
+        color: #2c3e50;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 0.4rem;
+        display: block;
+    }
+
+    /* Input icon wrapper */
+    .input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-icon {
+        position: absolute;
+        left: 0.75rem;
+        color: rgb(5, 39, 103);
+        z-index: 1;
+        width: 1rem;
+        height: 1rem;
+    }
+
+    /* Password toggle button */
+    .password-toggle {
+        position: absolute;
+        right: 0.75rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: rgb(5, 39, 103);
+        padding: 0;
+        z-index: 2;
+        transition: all 0.2s ease;
+        width: 1rem;
+        height: 1rem;
+    }
+
+        .password-toggle:hover:not(:disabled) {
+            opacity: 0.7;
+        }
+
+        .password-toggle:disabled {
+            cursor: not-allowed;
+        }
+
+    /* Input field */
+    .form-group input {
+        width: 100%;
+        padding: 0.65rem 2.25rem;
+        border: 2px solid #e5e7eb;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+        background: white;
+    }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: rgb(5, 39, 103);
+            box-shadow: 0 0 0 3px rgba(5, 39, 103, 0.08);
+        }
+
+        .form-group input::placeholder {
+            color: #d1d5db;
+        }
+
+        .form-group input:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    /* Checkbox and forgot password */
+    .form-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0.75rem 0 1rem;
+        font-size: 0.7rem;
+    }
+
+    .checkbox-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .form-footer input[type="checkbox"] {
+        width: 14px;
+        height: 14px;
+        cursor: pointer;
+        accent-color: rgb(5, 39, 103);
+    }
+
+        .form-footer input[type="checkbox"]:disabled {
+            cursor: not-allowed;
+        }
+
+    .checkbox-wrapper label {
+        cursor: pointer;
+        color: #6b7280;
+    }
+
+    .forgot-password {
+        color: rgb(5, 39, 103);
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+        .forgot-password:hover {
+            color: rgb(3, 30, 80);
+            text-decoration: underline;
+        }
+
+    /* Error alert */
+    .alert {
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        padding: 0.7rem 0.75rem;
+        border-radius: 6px;
+        margin-bottom: 1rem;
+        font-size: 0.75rem;
+        border-left: 4px solid #dc2626;
+    }
+
+    /* Sign in button */
+    .login-btn {
+        width: 100%;
+        padding: 0.75rem;
+        background: rgb(5, 39, 103);
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        letter-spacing: 0.5px;
+    }
+
+        .login-btn:hover:not(:disabled) {
+            background: rgb(3, 30, 80);
+            box-shadow: 0 4px 12px rgba(5, 39, 103, 0.25);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    /* Divider */
+    .divider {
+        text-align: center;
+        margin: 1rem 0;
+        color: #d1d5db;
+        font-size: 0.7rem;
+    }
+
+    /* Sign up link */
+    .signup-section {
+        text-align: center;
+        color: #6b7280;
+        font-size: 0.75rem;
+    }
+
+    .signup-link {
+        color: rgb(5, 39, 103);
+        text-decoration: none;
+        font-weight: 700;
+        transition: all 0.2s ease;
+    }
+
+        .signup-link:hover {
+            color: rgb(3, 30, 80);
+            text-decoration: underline;
+        }
+
+    /* Loading spinner */
+    .spinner {
+        display: inline-block;
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 50%;
+        border-top-color: white;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 576px) {
+        .login-title {
+            font-size: 1.3rem;
+        }
+
+        .form-footer {
+            font-size: 0.65rem;
+        }
+    }
+</style>
+
+<!-- Authorized access label -->
+<div class="auth-label">Authorized Access Only</div>
+
+<!-- Title -->
+<h1 class="login-title">Sign In</h1>
+<p class="login-subtitle">Enter your DepEd credentials to continue.</p>
+
+<!-- Error message -->
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert">@errorMessage</div>
+}
+
+<!-- Form -->
+<form @onsubmit="HandleLogin" @onsubmit:preventDefault>
+    <!-- Email input -->
+    <div class="form-group">
+        <label class="input-label">Email Address</label>
+        <div class="input-wrapper">
+            <!-- User Icon (SVG) -->
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <input type="email"
+                   placeholder="yourname@deped.gov.ph"
+                   @bind="email"
+                   @bind:event="oninput"
+                   disabled="@isLoading"
+                   required />
+        </div>
+    </div>
+
+    <!-- Password input with visibility toggle -->
+    <div class="form-group">
+        <label class="input-label">Password</label>
+        <div class="input-wrapper">
+            <!-- Lock Icon (SVG) -->
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <input @ref="passwordInput"
+                   type="@passwordInputType"
+                   placeholder="••••••••"
+                   @bind="password"
+                   @bind:event="oninput"
+                   disabled="@isLoading"
+                   required />
+            <button type="button" class="password-toggle" @onclick="TogglePasswordVisibility" disabled="@isLoading">
+                @if (showPassword)
+                {
+                    <!-- Eye Slash (Hide) -->
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                }
+                else
+                {
+                    <!-- Eye (Show) -->
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                }
+            </button>
+        </div>
+    </div>
+
+    <!-- Checkbox and forgot password -->
+    <div class="form-footer">
+        <div class="checkbox-wrapper">
+            <input type="checkbox" id="remember" @bind="rememberMe" disabled="@isLoading" />
+            <label for="remember">Remember me</label>
+        </div>
+        <a href="#forgot" class="forgot-password">Forgot password?</a>
+    </div>
+
+    <!-- Sign in button -->
+    <button type="submit" class="login-btn" disabled="@(!IsFormValid || isLoading)">
+        @if (isLoading)
+        {
+            <span style="display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                <span class="spinner"></span>
+                SIGNING IN...
+            </span>
+        }
+        else
+        {
+            <span>SIGN IN</span>
+        }
+    </button>
+</form>
+
+<!-- Divider -->
+<div class="divider">or</div>
+
+<!-- Sign up link -->
+<div class="signup-section">
+    New user? <a href="register" class="signup-link">Create an Account</a>
+</div>
+
+@code {
+    // Form inputs
+    private string email = "";
+    private string password = "";
+    private bool rememberMe = false;
+
+    // Password visibility
+    private bool showPassword = false;
+    private string passwordInputType = "password";
+    private ElementReference passwordInput;
+
+    // UI state
+    private string errorMessage = "";
+    private bool isLoading = false;
+
+    // Computed property to check if form is valid
+    private bool IsFormValid => !string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password);
+
+    //MD5 hashing method (not currently used, but can be implemented for password hashing)
+    private string ComputeMd5(string input)
+    {
+        using var md5 = MD5.Create();
+        var bytes = Encoding.UTF8.GetBytes(input);
+        var hash = md5.ComputeHash(bytes);
+
+        var sb = new StringBuilder();
+        foreach (var b in hash)
+            sb.Append(b.ToString("x2"));
+
+        return sb.ToString();
+    }
+
+    /// <summary>Toggle password visibility</summary>
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+        passwordInputType = showPassword ? "text" : "password";
+    }
+
+    /// <summary>Handles login form submission</summary>
+    private async Task HandleLogin()
+    {
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            errorMessage = "Please enter email and password";
+            return;
+        }
+
+        if (!email.Contains("@"))
+        {
+            errorMessage = "Please enter a valid email";
+            return;
+        }
+
+        isLoading = true;
+
+        try
+        {
+            var existingUser = await UserService.GetByEmailAsync(email);
+
+            if (existingUser == null)
+            {
+                errorMessage = "Invalid email or password.";
+                return;
+            }
+
+            // ✅ Check approval FIRST
+            if (!existingUser.IsApproved && !existingUser.IsDeleted && existingUser.Status == "Pending")
+            {
+                errorMessage = "Your account is pending for approval.";
+                return;
+            }
+
+            if (!existingUser.IsApproved && existingUser.IsDeleted && existingUser.Status == "Removed")
+            {
+                errorMessage = "Unrecognize Account. Please contact Administrator.";
+                return;
+            }
+
+            if (existingUser.IsApproved && !existingUser.IsDeleted && existingUser.Status == "Deactivate")
+            {
+                errorMessage = "Account has been Deactivated. Please contact Administrator.";
+                return;
+            }
+
+            if (!existingUser.IsApproved && !existingUser.IsDeleted && existingUser.Status == "Declined")
+            {
+                errorMessage = "Account has been Declined. Please contact Administrator.";
+                return;
+            }
+
+            var hashedPassword = ComputeMd5(password);
+            var user = await UserService.LoginAsync(email, hashedPassword);
+
+            if (user == null)
+            {
+                var locked = await UserService.IncrementLogAttemptAsync(email);
+
+                if (locked)
+                {
+                    errorMessage = "Account locked. Please contact the administration.";
+                }
+                else
+                {
+                    errorMessage = "Invalid email or password.";
+                }
+
+                return;
+            }
+
+            // ✅ SUCCESS LOGIN
+            errorMessage = "";
+            await UserService.ResetLogAttemptAsync(email);
+            await UserService.UpdateLastLogAsync(email);
+
+            SessionData.UserEmail = user.EmailAddress;
+            SessionData.UserRole = user.Role?.RoleType ?? "Guest";
+            SessionData.UserID = user.Id;
+            SessionData.IsLoggedIn = true;
+
+            Navigation.NavigateTo("");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Login failed: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    /// <summary>Handle Enter key for quick login</summary>
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !isLoading)
+        {
+            await HandleLogin();
+        }
+    }
+}

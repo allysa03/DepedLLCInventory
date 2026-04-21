@@ -1,0 +1,907 @@
+@page "/counter/property-sticker"
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@inject PropertyStickerService PropertyStickerService
+
+<div class="ps-container">
+    <div class="ps-header">
+        <h1 class="ps-page-title">Property Sticker Management</h1>
+    </div>
+
+    <div class="ps-toolbar">
+        <div class="ps-tabs">
+            <button class="ps-tab @(currentTab == "all" ? "active" : "")" @onclick='() => SetTab("all")'>
+                All
+            </button>
+            <button class="ps-tab @(currentTab == "issued" ? "active" : "")" @onclick='() => SetTab("issued")'>
+                Issued
+            </button>
+            <button class="ps-tab @(currentTab == "pending" ? "active" : "")" @onclick='() => SetTab("pending")'>
+                Pending
+            </button>
+        </div>
+        <div class="ps-toolbar-right">
+            <div class="ps-search-wrap">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.6" />
+                    <path d="M11 11l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+                <input type="text" class="ps-search" @bind="searchQuery" @bind:event="oninput" placeholder="Search item, P.N., S.N.…">
+                </div>
+                <button class="ps-btn ps-btn-dark" @onclick="PrintAll">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                        <path d="M4 6V2h8v4M4 12H3a1 1 0 01-1-1V7a1 1 0 011-1h10a1 1 0 011 1v4a1 1 0 01-1 1h-1M4 9h8v5H4V9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                    </svg>
+                    Print All
+                </button>
+            </div>
+        </div>
+
+        @if (filteredRequisitions.Any())
+        {
+            @foreach (var req in filteredRequisitions)
+            {
+                var isCollapsed = collapsedGroups.Contains(req.Id);
+                var totalUnitsInReq = req.Units.Count;
+                var issuedInReq = req.Units.Count(u => u.HasSticker);
+                var progress = totalUnitsInReq > 0 ? (int)((double)issuedInReq / totalUnitsInReq * 100) : 0;
+                var statusClass = issuedInReq == totalUnitsInReq ? "complete" : issuedInReq == 0 ? "none" : "partial";
+                var statusLabel = issuedInReq == totalUnitsInReq ? "All Issued" : issuedInReq == 0 ? "No Stickers" : $"{issuedInReq}/{totalUnitsInReq} Issued";
+                var fillClass = issuedInReq == totalUnitsInReq ? "" : issuedInReq == 0 ? "none" : "partial";
+
+                <div class="ps-req-group">
+                    <div class="ps-req-header" @onclick="() => ToggleGroup(req.Id)">
+                        <div class="ps-req-left">
+                            <div class="ps-chevron @(isCollapsed ? "" : "open")">
+                                <svg width="8" height="12" viewBox="0 0 8 12" fill="none">
+                                    <path d="M1 1l6 5-6 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </div>
+                            <span class="ps-req-num">@req.Id</span>
+                            <div>
+                                <div class="ps-req-name">@req.Name</div>
+                                <div class="ps-req-meta">Date: @req.Date.ToString("MMM dd, yyyy") · @totalUnitsInReq unit@(totalUnitsInReq > 1 ? "s" : "")</div>
+                            </div>
+                        </div>
+                        <div class="ps-req-right">
+                            <span class="ps-status-badge @statusClass">@statusLabel</span>
+                        </div>
+                    </div>
+
+                    <div class="ps-table-wrap @(isCollapsed ? "collapsed" : "")">
+                        <table class="ps-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Item / Description</th>
+                                    <th>Unit #</th>
+                                    <th>Type</th>
+                                    <th>Property No.</th>
+                                    <th>Serial No.</th>
+                                    <th>Location</th>
+                                    <th>Sticker</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (unit, index) in req.Units.Select((u, i) => (u, i)))
+                                {
+                                    <tr>
+                                        <td><span class="ps-unit-num">@(index + 1)</span></td>
+                                        <td>
+                                            <div class="ps-item-name">@unit.Name</div>
+                                            <div class="ps-item-spec">@unit.Spec</div>
+                                        </td>
+                                        <td><span class="ps-unit-label">@unit.Unit @unit.UnitNo/@unit.TotalUnits</span></td>
+                                        <td>
+                                            <span class="ps-tag @(unit.IsPAR ? "blue" : "warn")">@(unit.IsPAR ? "PAR" : "ICS")</span>
+                                        </td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(unit.PropertyNumber))
+                                            {
+                                                <span class="ps-tag blue">@unit.PropertyNumber</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ps-tag gray">Pending</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(unit.SerialNumber))
+                                            {
+                                                <span class="ps-tag blue">@unit.SerialNumber</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ps-tag gray">—</span>
+                                            }
+                                        </td>
+                                        <td style="font-size: 12.5px">@unit.Location</td>
+                                        <td>
+                                            @if (unit.HasSticker)
+                                            {
+                                                <span class="ps-badge issued">Issued</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ps-badge pending">Pending</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="ps-actions">
+                                                @if (unit.HasSticker)
+                                                {
+                                                    <button class="ps-btn-sm reprint" @onclick="() => ReprintSticker(unit)">
+                                                        <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+                                                            <path d="M4 6V2h8v4M4 12H3a1 1 0 01-1-1V7a1 1 0 011-1h10a1 1 0 011 1v4a1 1 0 01-1 1h-1M4 9h8v5H4V9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                                                        </svg>
+                                                        Reprint
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <button class="ps-btn-sm generate" @onclick="() => GenerateSticker(unit)">
+                                                        <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+                                                            <path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                                                        </svg>
+                                                        Generate Sticker
+                                                    </button>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="ps-table-card">
+                <div class="ps-empty">
+                    <div class="ps-empty-icon">🔍</div>
+                    <div class="ps-empty-title">No items match your filter</div>
+                </div>
+            </div>
+        }
+    </div>
+    @* </div> *@
+
+    <!-- Sticker Modal -->
+    <div class="ps-modal-overlay @(showStickerModal ? "active" : "")" @onclick="CloseModal">
+        <div class="ps-modal" @onclick:stopPropagation="true">
+            <div class="ps-modal-header">
+                <div class="ps-modal-header-left">
+                    <div class="ps-modal-icon">🏷️</div>
+                    <div>
+                        <div class="ps-modal-title">@(isNewSticker ? "Generate Property Sticker" : "Edit Property Sticker")</div>
+                        <div class="ps-modal-subtitle">@currentUnit?.Name — @currentUnit?.Unit @currentUnit?.UnitNo of @currentUnit?.TotalUnits</div>
+                    </div>
+                </div>
+                <button class="ps-modal-close" @onclick="CloseModal">✕</button>
+            </div>
+
+            @if (currentUnit != null)
+            {
+                <div class="ps-modal-body">
+                    <div class="ps-section-label">STICKER PREVIEW</div>
+                    <div class="ps-sticker-preview-wrap">
+                        <div class="ps-sticker">
+                            <div class="ps-sticker-header">
+                                <img src="images/logo.png" alt="DepEd Logo" class="ps-sticker-logo object-contain flex-shrink-0 hover:opacity-80 transition-opacity" />
+                                <div class="flex flex-col justify-center items-center w-full">
+                                    <div class="ps-sticker-org-top">DEPARTMENT OF EDUCATION<br />DIVISION OF LAPU-LAPU CITY</div>
+                                    <div class="ps-sticker-org-name">ICT EQUIPMENT</div>
+                                </div>
+                            </div>
+
+                            <div class="ps-sticker-divider"></div>
+                            <div class="ps-sticker-body">
+                                <div class="ps-s-row">
+                                    <span class="ps-s-label">DESCRIPTION:</span>
+                                    <span class="ps-s-val">@stickerData.Description</span>
+                                </div>
+                                <div class="ps-s-row-2">
+                                    <div class="ps-s-row"><span class="ps-s-label">P.N.:</span><span class="ps-s-val">@stickerData.PropertyNumber</span></div>
+                                    <div class="ps-s-row"><span class="ps-s-label">S.N.:</span><span class="ps-s-val">@stickerData.SerialNumber</span></div>
+                                </div>
+                                <div class="ps-s-row-2">
+                                    <div class="ps-s-row"><span class="ps-s-label">DATE ACQUIRED:</span><span class="ps-s-val">@stickerData.DateAcquired</span></div>
+                                    <div class="ps-s-row"><span class="ps-s-label">AMT.:</span><span class="ps-s-val">@stickerData.Amount</span></div>
+                                </div>
+                                <div class="ps-s-row-2">
+                                    <div class="ps-s-row"><span class="ps-s-label">M.R. TO:</span><span class="ps-s-val">@stickerData.MrTo</span></div>
+                                    <div class="ps-s-row"><span class="ps-s-label">LOCATION:</span><span class="ps-s-val">@stickerData.Location</span></div>
+                                </div>
+                                <div class="ps-s-row-2">
+                                    <div class="ps-s-row"><span class="ps-s-label">INV. DATE:</span><span class="ps-s-val">@stickerData.InventoryDate</span></div>
+                                    <div class="ps-s-row"><span class="ps-s-label">BY:</span><span class="ps-s-val">@stickerData.PreparedBy</span></div>
+                                </div>
+                            </div>
+                            <div class="ps-sticker-footer">GOVERNMENT PROPERTY – PLEASE DO NOT REMOVE</div>
+                        </div>
+                    </div>
+
+                    <div class="ps-section-label">STICKER DETAILS <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:10px;color:#7a90b4"> — all fields editable</span></div>
+
+                    <div class="ps-form-1">
+                        <div class="ps-field">
+                            <label>Description</label>
+                            <input type="text" @bind="stickerData.Description" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                    </div>
+
+                    <div class="ps-form-2">
+                        <div class="ps-field">
+                            <label>Property No. (P.N.) <span class="ps-auto-badge">AUTO</span></label>
+                            <input type="text" @bind="stickerData.PropertyNumber" @oninput="UpdatePreview" class="ps-modal-input ps-auto-filled" />
+                        </div>
+                        <div class="ps-field">
+                            <label>Serial No. (S.N.)</label>
+                            <input type="text" @bind="stickerData.SerialNumber" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                        <div class="ps-field">
+                            <label>Date Acquired</label>
+                            <input type="text" @bind="stickerData.DateAcquired" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                        <div class="ps-field">
+                            <label>Amount (Amt.)</label>
+                            <input type="text" @bind="stickerData.Amount" @oninput="UpdatePreview" class="ps-modal-input" placeholder="₱0.00" />
+                        </div>
+                        <div class="ps-field">
+                            <label>M.R. To (Accountable Officer)</label>
+                            <input type="text" @bind="stickerData.MrTo" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                        <div class="ps-field">
+                            <label>Location</label>
+                            <input type="text" @bind="stickerData.Location" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                        <div class="ps-field">
+                            <label>Inventory Date</label>
+                            <input type="text" @bind="stickerData.InventoryDate" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                        <div class="ps-field">
+                            <label>By (Prepared by)</label>
+                            <input type="text" @bind="stickerData.PreparedBy" @oninput="UpdatePreview" class="ps-modal-input" />
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="ps-modal-footer">
+                    <button class="ps-modal-btn-cancel" @onclick="CloseModal">Cancel</button>
+                    <button class="ps-modal-btn-save" @onclick="SaveSticker">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                            <path d="M4 6V2h8v4M4 12H3a1 1 0 01-1-1V7a1 1 0 011-1h10a1 1 0 011 1v4a1 1 0 01-1 1h-1M4 9h8v5H4V9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                        </svg>
+                        @(isNewSticker ? "Save & Print Sticker" : "Save Changes & Reprint")
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+@code {
+    private class Requisition
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public DateTime Date { get; set; }
+        public List<PropertyUnit> Units { get; set; } = new();
+    }
+
+    private class PropertyUnit
+    {
+        public int Uid { get; set; }
+        public string Name { get; set; } = "";
+        public string Spec { get; set; } = "";
+        public string Unit { get; set; } = "";
+        public int UnitNo { get; set; }
+        public int TotalUnits { get; set; }
+        public decimal Cost { get; set; }
+        public string Location { get; set; } = "";
+        public string MrTo { get; set; } = "";
+        public string DateAcquired { get; set; } = "";
+        public string PropertyNumber { get; set; } = "";
+        public string SerialNumber { get; set; } = "";
+        public bool HasSticker { get; set; }
+        public bool IsPAR => Cost >= 50000;
+    }
+
+    private List<Requisition> requisitions = new();
+    private string currentTab = "all";
+    private string searchQuery = "";
+    private HashSet<string> collapsedGroups = new();
+
+    // Modal state
+    private bool showStickerModal = false;
+    private bool isNewSticker = false;
+    private PropertyUnit? currentUnit = null;
+    private StickerData stickerData = new();
+
+    // Counter for generating property numbers
+    private int parSeriesCounter = 1;
+    private int icsSeriesCounter = 1;
+
+    private class StickerData
+    {
+        public string Description { get; set; } = "";
+        public string PropertyNumber { get; set; } = "";
+        public string SerialNumber { get; set; } = "";
+        public string DateAcquired { get; set; } = "";
+        public string Amount { get; set; } = "";
+        public string MrTo { get; set; } = "";
+        public string Location { get; set; } = "";
+        public string InventoryDate { get; set; } = "";
+        public string PreparedBy { get; set; } = "";
+    }
+
+    private int totalUnits => requisitions.SelectMany(r => r.Units).Count();
+    private int stickerIssued => requisitions.SelectMany(r => r.Units).Count(u => u.HasSticker);
+
+    private IEnumerable<Requisition> filteredRequisitions
+    {
+        get
+        {
+            var units = requisitions.SelectMany(r => r.Units.Select(u => new { Req = r, Unit = u })).AsEnumerable();
+
+            // Filter by tab
+            if (currentTab == "issued")
+                units = units.Where(x => x.Unit.HasSticker);
+            else if (currentTab == "pending")
+                units = units.Where(x => !x.Unit.HasSticker);
+
+            // Filter by search
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                var q = searchQuery.ToLower();
+                units = units.Where(x =>
+                    x.Unit.Name.ToLower().Contains(q) ||
+                    x.Unit.Spec.ToLower().Contains(q) ||
+                    x.Unit.PropertyNumber.ToLower().Contains(q) ||
+                    x.Unit.SerialNumber.ToLower().Contains(q) ||
+                    x.Req.Id.ToLower().Contains(q) ||
+                    x.Unit.Location.ToLower().Contains(q)
+                );
+            }
+
+            // Group by requisition
+            return units.GroupBy(x => x.Req.Id)
+                .Select(g => new Requisition
+                {
+                    Id = g.First().Req.Id,
+                    Name = g.First().Req.Name,
+                    Date = g.First().Req.Date,
+                    Units = g.Select(x => x.Unit).ToList()
+                })
+                .OrderBy(r => r.Id);
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadSampleData();
+    }
+
+    private void LoadSampleData()
+    {
+        var uidCounter = 1;
+        requisitions = new List<Requisition>
+        {
+            new Requisition
+            {
+                Id = "RIS001",
+                Name = "ICT Unit – Computer Setup",
+                Date = DateTime.Now.AddDays(-5),
+                Units = new List<PropertyUnit>
+                {
+                    // Desktop Computer Set - 1 item (ICS HV: 45000)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Desktop Computer Set", Spec = "Lenovo ThinkCentre M720s – Core i5", Unit = "Set", UnitNo = 1, TotalUnits = 1, Cost = 45000, Location = "ICT Unit", MrTo = "ICT Unit", DateAcquired = DateTime.Now.AddDays(-5).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-001-ICT", SerialNumber = "L3M720S4K8GB01", HasSticker = true },
+                    // Laptop Computer - 1 item (PAR: 55000)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Laptop Computer", Spec = "HP ProBook 450 G9 – Core i7, 8GB RAM", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 55000, Location = "ICT Unit", MrTo = "ICT Unit", DateAcquired = DateTime.Now.AddDays(-5).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-DIV-2024-001-ICT", SerialNumber = "5CD2453KLM", HasSticker = true },
+                    // Laser Printer - 1 item (ICS HV: 18500)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Laser Printer", Spec = "HP LaserJet Pro M404dn – Monochrome", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 18500, Location = "ICT Unit", MrTo = "ICT Unit", DateAcquired = DateTime.Now.AddDays(-5).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-002-ICT", SerialNumber = "JPBDM404DN2024", HasSticker = true },
+                }
+            },
+            new Requisition
+            {
+                Id = "ICS002",
+                Name = "Accounting Division – Office Furniture",
+                Date = DateTime.Now.AddDays(-3),
+                Units = new List<PropertyUnit>
+                {
+                    // Office Chair - 1 item (ICS HV: 8500)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Office Chair", Spec = "Ergonomic Office Chair – Mesh Back", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 8500, Location = "Accounting Division", MrTo = "Accounting Division", DateAcquired = DateTime.Now.AddDays(-3).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-003-ACC", SerialNumber = "ERG-CH-MB2024-001", HasSticker = true },
+                    // Office Desk - 1 item (ICS HV: 12000)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Office Desk", Spec = "Executive Desk – Wood Finish", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 12000, Location = "Accounting Division", MrTo = "Accounting Division", DateAcquired = DateTime.Now.AddDays(-3).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-004-ACC", SerialNumber = "EXDK-WF-2024-078", HasSticker = false },
+                    // Filing Cabinet - 1 item (ICS HV: 6500)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Filing Cabinet", Spec = "4-Drawer Steel Filing Cabinet", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 6500, Location = "Accounting Division", MrTo = "Accounting Division", DateAcquired = DateTime.Now.AddDays(-3).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-005-ACC", SerialNumber = "FC4D-STL-2024-112", HasSticker = false },
+                }
+            },
+            new Requisition
+            {
+                Id = "PAR003",
+                Name = "Curriculum Implementation Division (CID) – Educational Equipment",
+                Date = DateTime.Now.AddDays(-1),
+                Units = new List<PropertyUnit>
+                {
+                    // Projector - 1 item (ICS HV: 25000)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Projector", Spec = "Epson EB-X06 – 3600 Lumens", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 25000, Location = "Curriculum Implementation Division (CID)", MrTo = "Curriculum Implementation Division (CID)", DateAcquired = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-006-CID", SerialNumber = "EPSEBX06W3L789", HasSticker = false },
+                    // Whiteboard - 1 item (ICS HV: 5500)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Whiteboard", Spec = "Magnetic Whiteboard – 4x6 feet", Unit = "Unit", UnitNo = 1, TotalUnits = 1, Cost = 5500, Location = "Curriculum Implementation Division (CID)", MrTo = "Curriculum Implementation Division (CID)", DateAcquired = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-007-CID", SerialNumber = "WB-MG-46F-2024", HasSticker = false },
+                    // Sound System - 1 item (ICS HV: 15000)
+                    new PropertyUnit { Uid = uidCounter++, Name = "Sound System", Spec = "Portable PA System – Wireless Mic", Unit = "Set", UnitNo = 1, TotalUnits = 1, Cost = 15000, Location = "Curriculum Implementation Division (CID)", MrTo = "Curriculum Implementation Division (CID)", DateAcquired = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd"), PropertyNumber = "DEPED-SE-HV-2024-008-CID", SerialNumber = "PA-WM-2024-456", HasSticker = false },
+                }
+            }
+        };
+    }
+
+    private void SetTab(string tab)
+    {
+        currentTab = tab;
+    }
+
+    private void ToggleGroup(string reqId)
+    {
+        if (collapsedGroups.Contains(reqId))
+            collapsedGroups.Remove(reqId);
+        else
+            collapsedGroups.Add(reqId);
+    }
+
+    private void GenerateSticker(PropertyUnit unit)
+    {
+        isNewSticker = true;
+        currentUnit = unit;
+
+        // Initialize sticker data with unit info
+        var year = DateTime.Now.Year;
+        var generatedPN = GeneratePropertyNumber(unit);
+
+        stickerData = new StickerData
+        {
+            Description = $"{unit.Name} - {unit.Spec.Split('–')[0].Trim()}",
+            PropertyNumber = generatedPN,
+            SerialNumber = string.IsNullOrEmpty(unit.SerialNumber) ? $"SN-{year}-{unit.Uid:000}" : unit.SerialNumber,
+            DateAcquired = unit.DateAcquired,
+            Amount = $"₱{unit.Cost:N2}",
+            MrTo = unit.MrTo,
+            Location = unit.Location,
+            InventoryDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            PreparedBy = ""
+        };
+
+        showStickerModal = true;
+    }
+
+    private void EditSticker(PropertyUnit unit)
+    {
+        isNewSticker = false;
+        currentUnit = unit;
+
+        // Load existing sticker data
+        stickerData = new StickerData
+        {
+            Description = unit.Name,
+            PropertyNumber = unit.PropertyNumber,
+            SerialNumber = unit.SerialNumber,
+            DateAcquired = unit.DateAcquired,
+            Amount = $"₱{unit.Cost:N2}",
+            MrTo = unit.MrTo,
+            Location = unit.Location,
+            InventoryDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            PreparedBy = "Maria Santos"
+        };
+
+        showStickerModal = true;
+    }
+
+    private void ReprintSticker(PropertyUnit unit)
+    {
+        // Just open edit modal for reprint
+        EditSticker(unit);
+    }
+
+    private void CloseModal()
+    {
+        showStickerModal = false;
+        currentUnit = null;
+        isNewSticker = false;
+    }
+
+    private async Task SaveSticker()
+    {
+        if (currentUnit == null) return;
+
+        var stickerModel = new PropertyStickerModel
+        {
+            Uid = currentUnit.Uid,
+            Description = stickerData.Description,
+            PropertyNumber = stickerData.PropertyNumber,
+            SerialNumber = stickerData.SerialNumber,
+            DateAcquired = stickerData.DateAcquired,
+            Amount = stickerData.Amount,
+            MrTo = stickerData.MrTo,
+            Location = stickerData.Location,
+            InventoryDate = stickerData.InventoryDate,
+            PreparedBy = stickerData.PreparedBy,
+            HasSticker = true
+        };
+
+        // ✅ SAVE TO DATABASE
+        await PropertyStickerService.UpdateStickerAsync(stickerModel);
+
+        // update local UI (instant feedback)
+        currentUnit.Name = stickerData.Description;
+        currentUnit.PropertyNumber = stickerData.PropertyNumber;
+        currentUnit.SerialNumber = stickerData.SerialNumber;
+        currentUnit.Location = stickerData.Location;
+        currentUnit.MrTo = stickerData.MrTo;
+        currentUnit.DateAcquired = stickerData.DateAcquired;
+        currentUnit.HasSticker = true;
+
+        // OPTIONAL but BEST
+        // requisitions = await PropertyStickerService.GetAllAsync();
+
+        StateHasChanged();
+
+        // print
+        await JS.InvokeVoidAsync("generatePropertyStickerPdf", new
+        {
+            description = stickerData.Description,
+            propertyNumber = stickerData.PropertyNumber,
+            serialNumber = stickerData.SerialNumber,
+            dateAcquired = stickerData.DateAcquired,
+            amount = stickerData.Amount,
+            mrTo = stickerData.MrTo,
+            location = stickerData.Location,
+            inventoryDate = stickerData.InventoryDate,
+            preparedBy = stickerData.PreparedBy
+        });
+
+        CloseModal();
+    }
+
+    private void UpdatePreview()
+    {
+        // This method is called on input changes to update the preview
+        StateHasChanged();
+    }
+
+    private string GeneratePropertyNumber(PropertyUnit unit)
+    {
+        var year = DateTime.Now.Year;
+        var isPAR = unit.IsPAR;
+        var series = isPAR ? parSeriesCounter++ : icsSeriesCounter++;
+        var seriesStr = series.ToString("000");
+        var lvhv = unit.Cost >= 50000 ? "HV" : "LV";
+
+        if (isPAR)
+        {
+            // DEPED-DIV-YEAR-SERIES-ITO
+            return $"DEPED-DIV-{year}-{seriesStr}-ITO";
+        }
+        else
+        {
+            // DEPED-SE-LV/HV-YEAR-SERIES-ICT
+            return $"DEPED-SE-{lvhv}-{year}-{seriesStr}-ICT";
+        }
+    }
+
+    private async void PrintAll()
+    {
+        var pending = requisitions
+            .SelectMany(r => r.Units)
+            .Where(u => !u.HasSticker)
+            .ToList();
+
+        var items = pending.Select(u => new
+        {
+            description = $"{u.Name} - {u.Spec.Split('–')[0].Trim()}",
+            propertyNumber = u.PropertyNumber,
+            serialNumber = u.SerialNumber,
+            dateAcquired = u.DateAcquired,
+            amount = $"₱{u.Cost:N2}",
+            mrTo = u.MrTo,
+            location = u.Location,
+            inventoryDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            preparedBy = ""
+        }).ToList();
+
+        await JS.InvokeVoidAsync("generateAllPropertyStickersPdf", items);
+    }
+}
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+    window.generatePropertyStickerPdf = function (data) {
+
+    const { jsPDF } = window.jspdf;
+
+    const PAGE_W = 210;
+    const PAGE_H = 297;
+
+    const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4'
+    });
+
+    // ─────────────────────────────
+    // ✅ FIXED SIZE (from 2x4 grid with gap=6, outerGap=5)
+    // ─────────────────────────────
+    const stickerW = 97;   // exact width
+    const stickerH = 66;   // exact height
+
+    // center position
+    const x = (PAGE_W - stickerW) / 2;
+    const y = (PAGE_H - stickerH) / 2;
+
+    // ── Load logo ──
+    const logo = new Image();
+    logo.src = window.location.origin + "/images/logo.png";
+
+    function drawSticker(data, x, y) {
+
+    doc.setFillColor(230, 81, 0);
+    doc.roundedRect(x, y, stickerW, stickerH, 3, 3, 'F');
+
+    doc.setFillColor(255, 140, 66);
+    doc.roundedRect(x, y, stickerW, 22, 3, 3, 'F');
+    doc.rect(x, y + 18, stickerW, 4, 'F');
+
+    try {
+    doc.addImage(logo, 'PNG', x + 3, y + 4, 14, 14);
+    } catch (e) {}
+
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text('DEPARTMENT OF EDUCATION', x + stickerW / 2, y + 7, { align: 'center' });
+    doc.text('DIVISION OF LAPU-LAPU CITY', x + stickerW / 2, y + 12, { align: 'center' });
+
+    doc.setFontSize(7.5);
+    doc.setTextColor(17, 31, 162);
+    doc.text('ICT EQUIPMENT', x + stickerW / 2, y + 18, { align: 'center' });
+
+    doc.setDrawColor(255, 255, 255);
+    doc.line(x + 4, y + 23, x + stickerW - 4, y + 23);
+
+    doc.setFillColor(255, 248, 242);
+    doc.roundedRect(x + 4, y + 24, stickerW - 8, 32, 2, 2, 'F');
+
+    function drawRow(label, value, rx, ry, maxW) {
+    doc.setFontSize(5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(194, 64, 0);
+    doc.text(label + ':', rx, ry);
+
+    const lw = doc.getTextWidth(label + ':') + 1.5;
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(45, 21, 0);
+
+    let v = value || '';
+    while (v.length > 0 && doc.getTextWidth(v) > maxW - lw - 1) {
+    v = v.slice(0, -1);
+    }
+
+    doc.text(v, rx + lw, ry);
+    }
+
+    const leftX = x + 6;
+    const rightX = x + stickerW / 2 + 2;
+    const halfW = stickerW / 2 - 8;
+
+    drawRow('DESCRIPTION', data.description, leftX, y + 29, stickerW - 12);
+    drawRow('P.N.', data.propertyNumber, leftX, y + 34, halfW);
+    drawRow('S.N.', data.serialNumber, rightX, y + 34, halfW);
+    drawRow('DATE ACQUIRED', data.dateAcquired, leftX, y + 39, halfW);
+    drawRow('AMT.', data.amount, rightX, y + 39, halfW);
+
+    drawRow('M.R. TO', data.mrTo, leftX, y + 44, halfW);
+    drawRow('LOCATION', data.location, rightX, y + 44, halfW);
+
+    drawRow('INV. DATE', data.inventoryDate, leftX, y + 49, halfW);
+    drawRow('BY', data.preparedBy, rightX, y + 49, halfW);
+
+    doc.setFillColor(80, 40, 0);
+    doc.roundedRect(x + 4, y + 57, stickerW - 8, 6, 1, 1, 'F');
+
+    doc.setFontSize(5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 215, 0);
+
+    doc.text(
+    'GOVERNMENT PROPERTY – PLEASE DO NOT REMOVE',
+    x + stickerW / 2,
+    y + 61,
+    { align: 'center' }
+    );
+    }
+
+    logo.onload = function () {
+    drawSticker(data, x, y);
+
+    const fileName = 'property-sticker-' +
+    (data.propertyNumber || 'unknown')
+    .replace(/[^a-zA-Z0-9-]/g, '-') +
+    '.pdf';
+
+    doc.save(fileName);
+    };
+
+    logo.onerror = function () {
+    console.error("Logo failed to load.");
+    drawSticker(data, x, y);
+    doc.save('property-sticker.pdf');
+    };
+    };
+
+
+    window.generateAllPropertyStickersPdf = function (items) {
+
+    const { jsPDF } = window.jspdf;
+
+    const PAGE_W = 210;
+    const PAGE_H = 297;
+
+    const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4'
+    });
+
+    // SAME SIZE STYLE AS YOUR SINGLE STICKER
+    const stickerW = 97;
+    const stickerH = 66;
+
+    const cols = 2;
+    const rows = 4;
+
+    const outerGapX = (PAGE_W - (cols * stickerW)) / (cols + 1);
+    const outerGapY = (PAGE_H - (rows * stickerH)) / (rows + 1);
+
+    let index = 0;
+
+    const logo = new Image();
+    logo.src = window.location.origin + "/images/logo.png";
+
+    function drawSticker(data, x, y) {
+
+    doc.setFillColor(230, 81, 0);
+    doc.roundedRect(x, y, stickerW, stickerH, 3, 3, 'F');
+
+    doc.setFillColor(255, 140, 66);
+    doc.roundedRect(x, y, stickerW, 22, 3, 3, 'F');
+    doc.rect(x, y + 18, stickerW, 4, 'F');
+
+    try {
+    doc.addImage(logo, 'PNG', x + 3, y + 4, 14, 14);
+    } catch (e) {}
+
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DEPARTMENT OF EDUCATION', x + stickerW / 2, y + 7, { align: 'center' });
+    doc.text('DIVISION OF LAPU-LAPU CITY', x + stickerW / 2, y + 12, { align: 'center' });
+
+    doc.setFontSize(7.5);
+    doc.setTextColor(17, 31, 162);
+    doc.text('ICT EQUIPMENT', x + stickerW / 2, y + 18, { align: 'center' });
+
+    doc.setDrawColor(255, 255, 255);
+    doc.line(x + 4, y + 23, x + stickerW - 4, y + 23);
+
+    doc.setFillColor(255, 248, 242);
+    doc.roundedRect(x + 4, y + 24, stickerW - 8, 32, 2, 2, 'F');
+
+    function drawRow(label, value, rx, ry, maxW) {
+    doc.setFontSize(5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(194, 64, 0);
+    doc.text(label + ':', rx, ry);
+
+    const lw = doc.getTextWidth(label + ':') + 1.5;
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(45, 21, 0);
+
+    let v = value || '';
+    while (v.length > 0 && doc.getTextWidth(v) > maxW - lw - 1) {
+    v = v.slice(0, -1);
+    }
+
+    doc.text(v, rx + lw, ry);
+    }
+
+    const leftX = x + 6;
+    const rightX = x + stickerW / 2 + 2;
+    const halfW = stickerW / 2 - 8;
+
+    drawRow('DESCRIPTION', data.description, leftX, y + 29, stickerW - 12);
+    drawRow('P.N.', data.propertyNumber, leftX, y + 34, halfW);
+    drawRow('S.N.', data.serialNumber, rightX, y + 34, halfW);
+    drawRow('DATE ACQUIRED', data.dateAcquired, leftX, y + 39, halfW);
+    drawRow('AMT.', data.amount, rightX, y + 39, halfW);
+    drawRow('M.R. TO', data.mrTo, leftX, y + 44, halfW);
+    drawRow('LOCATION', data.location, rightX, y + 44, halfW);
+    drawRow('INV. DATE', data.inventoryDate, leftX, y + 49, halfW);
+    drawRow('BY', data.preparedBy, rightX, y + 49, halfW);
+
+    doc.setFillColor(80, 40, 0);
+    doc.roundedRect(x + 4, y + 57, stickerW - 8, 6, 1, 1, 'F');
+
+    doc.setFontSize(5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 215, 0);
+
+    doc.text(
+    'GOVERNMENT PROPERTY – PLEASE DO NOT REMOVE',
+    x + stickerW / 2,
+    y + 61,
+    { align: 'center' }
+    );
+    }
+
+    function getPosition(i) {
+    const row = Math.floor(i / cols) % rows;
+    const col = i % cols;
+
+    const page = Math.floor(i / (cols * rows));
+    return { row, col, page };
+    }
+
+    function ensurePage(pageIndex) {
+    if (pageIndex > 0) doc.addPage();
+    }
+
+    logo.onload = function () {
+
+    items.forEach((item, i) => {
+
+    // ✅ RESET BEFORE EACH STICKER
+    doc.setTextColor(0, 0, 0);
+    doc.setFillColor(255, 255, 255);
+    doc.setFont('helvetica', 'normal');
+
+    const pos = getPosition(i);
+    ensurePage(pos.page);
+
+    const x = outerGapX + pos.col * (stickerW + outerGapX);
+    const y = outerGapY + pos.row * (stickerH + outerGapY);
+
+    drawSticker(item, x, y);
+    });
+
+    doc.save('all-property-stickers.pdf');
+    };
+
+    logo.onerror = function () {
+    console.error("Logo failed to load");
+
+    items.forEach((item, i) => {
+
+    const pos = getPosition(i);
+    ensurePage(pos.page);
+
+    const x = outerGapX + pos.col * (stickerW + outerGapX);
+    const y = outerGapY + pos.row * (stickerH + outerGapY);
+
+    drawSticker(item, x, y);
+    });
+
+    doc.save('all-property-stickers.pdf');
+    };
+    };
+</script>
+
+
+

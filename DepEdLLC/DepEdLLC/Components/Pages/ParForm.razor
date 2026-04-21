@@ -1,0 +1,1572 @@
+@page "/par-form"
+@page "/par-form/{DocumentId}"
+@page "/par-form/{DocumentId}/{ViewMode}"
+@inject NavigationManager Navigation
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@using Microsoft.Maui.Storage
+@using Microsoft.Maui.ApplicationModel
+
+<PageTitle>PAR Form — DepEd Division of Lapu-Lapu City</PageTitle>
+
+<style>
+    .par-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background: #f8f9fa;
+    }
+
+    .par-header-card {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem 2rem;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: 1px solid #e5e7eb;
+    }
+
+    .header-left {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        padding-left: 1rem;
+    }
+
+    .par-logo-circle {
+        width: 64px;
+        height: 64px;
+        background: #e8eef7;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .header-gov {
+        font-size: 0.6rem;
+        color: #7c8ba1;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        margin: 0;
+    }
+
+    .header-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0.25rem 0 0;
+    }
+
+    .header-sub {
+        font-size: 0.65rem;
+        color: #94a3b8;
+        margin: 0.15rem 0 0;
+    }
+
+    .header-right {
+        text-align: right;
+        padding-right: 1rem;
+    }
+
+    .header-info-item {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.3rem;
+        font-size: 0.8rem;
+    }
+
+    .header-info-label {
+        color: #94a3b8;
+        font-weight: 500;
+    }
+
+    .header-info-value {
+        font-weight: 700;
+        color: rgb(5,39,103);
+        font-size: 0.85rem;
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.2rem 0.6rem;
+        background: #fef3c7;
+        color: #b45309;
+        border-radius: 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+        .status-badge.approved {
+            background: #dcfce7;
+            color: #14532d;
+        }
+
+        .status-badge.rejected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-badge.submitted {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+    .yellow-banner {
+        background: #fffbeb;
+        padding: 0.65rem 1.25rem;
+        margin-bottom: 1.25rem;
+        border-left: 3px solid #f59e0b;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        color: #78350f;
+    }
+
+    .section-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .section-card {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 1.25rem 1.5rem;
+    }
+
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 1.5px solid #f1f5f9;
+    }
+
+    .section-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: rgb(5,39,103);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin: 0;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.85rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .form-group-full {
+        grid-column: 1 / -1;
+        margin-bottom: 0.85rem;
+    }
+
+    .form-label {
+        font-size: 0.65rem;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 0.3rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .required::after {
+        content: " *";
+        color: #dc2626;
+    }
+
+    .form-input, .form-select, .form-textarea {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        color: #1e293b;
+        background: white;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .form-select {
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.65rem center;
+        padding-right: 2rem;
+    }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: rgb(5,39,103);
+            box-shadow: 0 0 0 2px rgba(5,39,103,0.08);
+        }
+
+    .form-textarea {
+        min-height: 70px;
+        resize: vertical;
+        font-family: inherit;
+    }
+
+    .field-error {
+        font-size: 0.68rem;
+        color: #dc2626;
+        margin-top: 0.25rem;
+    }
+
+    .input-error {
+        border-color: #fca5a5 !important;
+        background: #fff5f5;
+    }
+
+    .items-section {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .items-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 1.5px solid #f1f5f9;
+    }
+
+    .items-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+    }
+
+        .items-table thead tr {
+            background: #f8fafc;
+        }
+
+        .items-table th {
+            padding: 0.6rem 0.5rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.65rem;
+            color: #64748b;
+            text-transform: uppercase;
+            border-bottom: 1.5px solid #e5e7eb;
+            white-space: nowrap;
+        }
+
+        .items-table td {
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .items-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+    .item-name {
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .item-desc {
+        font-size: 0.7rem;
+        color: #94a3b8;
+        margin-top: 0.1rem;
+    }
+
+    .stockno-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.15rem 0.5rem;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-radius: 4px;
+        font-size: 0.68rem;
+        font-family: monospace;
+        white-space: nowrap;
+        border: 1px solid #bfdbfe;
+    }
+
+    .serial-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.15rem 0.5rem;
+        background: #f3e8ff;
+        color: #6b21a8;
+        border-radius: 4px;
+        font-size: 0.68rem;
+        font-family: monospace;
+        white-space: nowrap;
+        border: 1px solid #e9d5ff;
+    }
+
+    .cost-cell {
+        font-weight: 600;
+        color: rgb(5,39,103);
+    }
+
+    .grand-total-row {
+        background: #f0f9ff;
+    }
+
+        .grand-total-row td {
+            padding: 0.85rem 0.5rem;
+            font-size: 0.85rem;
+            color: rgb(5,39,103);
+            font-weight: 700;
+            border-top: 1.5px solid #bae6fd;
+        }
+
+    .items-error {
+        font-size: 0.75rem;
+        color: #dc2626;
+        margin-bottom: 0.6rem;
+    }
+
+    .action-icon-btn {
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        padding: 0.25rem 0.35rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        transition: all 0.15s;
+    }
+
+        .action-icon-btn:hover {
+            color: #dc2626;
+            background: #fef2f2;
+        }
+
+    .signatures-section {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .signatures-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 2rem;
+    }
+
+    .signature-block {
+        text-align: center;
+    }
+
+    .sig-title {
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: rgb(5,39,103);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.4rem;
+    }
+
+    .sig-line {
+        border-top: 1.5px solid #374151;
+        margin: 3rem 0 0.4rem;
+        padding-top: 0.4rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #1e293b;
+        min-height: 1.2rem;
+    }
+
+    .sig-role {
+        font-size: 0.65rem;
+        color: #94a3b8;
+        margin-top: 0.2rem;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+        padding: 1.25rem 1.5rem;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+    }
+
+    .btn {
+        padding: 0.6rem 1.25rem;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .btn-cancel {
+        background: white;
+        color: #374151;
+        border: 1.5px solid #d1d5db;
+    }
+
+        .btn-cancel:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
+
+    .btn-draft {
+        background: white;
+        color: #059669;
+        border: 1.5px solid #059669;
+    }
+
+        .btn-draft:hover {
+            background: #f0fdf4;
+        }
+
+    .btn-pdf {
+        background: #059669;
+        color: white;
+    }
+
+        .btn-pdf:hover {
+            background: #047857;
+        }
+
+    .btn-submit {
+        background: rgb(5,39,103);
+        color: white;
+    }
+
+        .btn-submit:hover {
+            background: rgb(3,30,80);
+        }
+
+    .add-item-btn {
+        background: rgb(5,39,103);
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        transition: background 0.15s;
+    }
+
+        .add-item-btn:hover {
+            background: rgb(3,30,80);
+        }
+
+    .inv-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+        .inv-table th {
+            padding: 0.55rem 0.65rem;
+            text-align: left;
+            border-bottom: 2px solid #e5e7eb;
+            font-size: 0.65rem;
+            color: #64748b;
+            text-transform: uppercase;
+            background: #f8fafc;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .inv-table td {
+            padding: 0.65rem;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.8rem;
+        }
+
+        .inv-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+    .inv-stockno {
+        font-family: monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #1d4ed8;
+    }
+
+    .inv-avail-badge {
+        display: inline-block;
+        padding: 0.15rem 0.45rem;
+        border-radius: 4px;
+        font-size: 0.65rem;
+        font-weight: 600;
+    }
+
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        z-index: 9999;
+        inset: 0;
+        background: rgba(0,0,0,0.5);
+        backdrop-filter: blur(4px);
+        align-items: center;
+        justify-content: center;
+    }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+    .rip-modal {
+        background: white;
+        border-radius: 12px;
+        width: 92%;
+        max-width: 600px;
+        max-height: 90vh;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rip-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.85rem 1.25rem;
+        background: linear-gradient(to right, rgb(5,39,103), rgb(3,30,80));
+        flex-shrink: 0;
+    }
+
+    .rip-modal-title {
+        margin: 0;
+        color: white;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .rip-modal-close {
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        background: rgba(255,255,255,0.15);
+        border: none;
+        color: white;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+
+        .rip-modal-close:hover {
+            background: rgba(255,255,255,0.25);
+        }
+
+    .rip-modal-body {
+        padding: 1.25rem 1.5rem;
+        overflow-y: auto;
+        flex: 1;
+    }
+
+    .rip-modal-footer {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: flex-end;
+        padding: 0.85rem 1.25rem;
+        border-top: 1px solid #f1f5f9;
+        background: #fafafa;
+        flex-shrink: 0;
+    }
+
+        .rip-modal-footer .btn {
+            padding: 0.55rem 1.1rem;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+    .confirm-modal {
+        background: white;
+        border-radius: 12px;
+        width: 92%;
+        max-width: 400px;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+        overflow: hidden;
+    }
+
+    .confirm-btn {
+        flex: 1;
+        padding: 0.6rem;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .confirm-btn-keep {
+        background: white;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+    }
+
+    .confirm-btn-remove {
+        background: #dc2626;
+        color: white;
+    }
+
+    .mf-section-title {
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: rgb(5,39,103);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin: 0 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1.5px solid #f1f5f9;
+    }
+
+    .mf-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.85rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .mf-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .mf-group-full {
+        margin-bottom: 0.85rem;
+    }
+
+    .mf-label {
+        font-size: 0.65rem;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 0.3rem;
+        text-transform: uppercase;
+    }
+
+        .mf-label.required::after {
+            content: " *";
+            color: #dc2626;
+        }
+
+    .mf-input, .mf-select {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        color: #1e293b;
+        background: white;
+        transition: border-color 0.15s;
+    }
+
+    .mf-select {
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.65rem center;
+        padding-right: 2rem;
+    }
+
+        .mf-input:focus, .mf-select:focus {
+            outline: none;
+            border-color: rgb(5,39,103);
+            box-shadow: 0 0 0 2px rgba(5,39,103,0.08);
+        }
+
+    .mf-computed {
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        padding: 0.85rem;
+        border-radius: 8px;
+        text-align: center;
+        margin-top: 0.75rem;
+    }
+
+    .mf-computed-label {
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: #0369a1;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.25rem;
+    }
+
+    .mf-computed-value {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: rgb(5,39,103);
+    }
+
+    @@media (max-width: 1024px) {
+        .section-row {
+            grid-template-columns: 1fr;
+        }
+
+        .signatures-grid {
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+    }
+</style>
+
+<div class="par-container">
+
+    <!-- ── Header ── -->
+    <div class="par-header-card">
+        <div class="header-left">
+            <div class="par-logo-circle">
+                <img src="images/republic_logo.png" alt="Logo"
+                     style="width:100%;height:100%;object-fit:contain;padding:8px;" />
+            </div>
+            <div>
+                <p class="header-gov">DepEd Division of Lapu-Lapu City</p>
+                <h1 class="header-title">PROPERTY ACKNOWLEDGMENT RECEIPT (PAR)</h1>
+                <p class="header-sub">Accountable Property · PAR Form</p>
+            </div>
+        </div>
+        <div class="header-right">
+            @* <div class="header-info-item">
+                <span class="header-info-label">PAR No:</span>
+                <span class="header-info-value">@parData.ParNumber</span>
+            </div> *@
+            <div class="header-info-item">
+                <span class="header-info-label">Date:</span>
+                <span class="header-info-value">@parData.Date.ToString("MMM dd, yyyy")</span>
+            </div>
+            <div class="header-info-item">
+                <span class="header-info-label">Status:</span>
+                <span class="status-badge @GetStatusClass()">@parData.Status</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Banner ── -->
+    <div class="yellow-banner">
+        @if (isViewOnly)
+        {
+            <span>👁️ <strong>VIEW MODE</strong> · @parData.ParNumber · Read-only</span>
+        }
+        else if (parData.Status == "Approved")
+        {
+            <span>✅ <strong>APPROVED</strong> · Approved by <strong>@parData.ApprovedBy</strong> on @parData.ApprovedDate?.ToString("MMM dd, yyyy")</span>
+        }
+        else if (parData.Status == "Rejected")
+        {
+            <span>❌ <strong>REJECTED</strong> · @parData.RejectionReason</span>
+        }
+        else if (parData.Status == "Submitted")
+        {
+            <span>📤 <strong>SUBMITTED</strong> · Pending Approval · @parData.Date.ToString("MMM dd, yyyy")</span>
+        }
+        else
+        {
+            <span>📋 <strong>DRAFT — Pending Submission</strong> · Last edited: @DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")</span>
+        }
+    </div>
+
+    <!-- ── Accountable Person | Acquisition Details ── -->
+    <div class="section-row">
+
+        <!-- Accountable Person -->
+        <div class="section-card">
+            <div class="section-header">
+                <span>👤</span>
+                <h3 class="section-title">Accountable Person</h3>
+            </div>
+
+            <div class="form-group form-group-full">
+                <label class="form-label required">Name of Accountable Person</label>
+                <input type="text" @bind="parData.AccountablePerson"
+                       @oninput="() => errors.Remove(nameof(parData.AccountablePerson))"
+                       class="form-input @(errors.ContainsKey(nameof(parData.AccountablePerson)) ? "input-error" : "")"
+                       placeholder="Full name of accountable person" />
+                @if (errors.TryGetValue(nameof(parData.AccountablePerson), out var e1))
+                {
+                    <span class="field-error">@e1</span>
+                }
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label required">Position / Designation</label>
+                    <input type="text" @bind="parData.Position"
+                           @oninput="() => errors.Remove(nameof(parData.Position))"
+                           class="form-input @(errors.ContainsKey(nameof(parData.Position)) ? "input-error" : "")"
+                           placeholder="e.g. Administrative Officer III" />
+                    @if (errors.TryGetValue(nameof(parData.Position), out var e2))
+                    {
+                        <span class="field-error">@e2</span>
+                    }
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Office / Division</label>
+                    <input type="text" @bind="parData.Office"
+                           @oninput="() => errors.Remove(nameof(parData.Office))"
+                           class="form-input @(errors.ContainsKey(nameof(parData.Office)) ? "input-error" : "")"
+                           placeholder="e.g. ICT Division" />
+                    @if (errors.TryGetValue(nameof(parData.Office), out var e3))
+                    {
+                        <span class="field-error">@e3</span>
+                    }
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Location / Room</label>
+                    <input type="text" @bind="parData.Location" class="form-input"
+                           placeholder="e.g. ICT Office – 2nd Floor" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label required">Date Issued</label>
+                    <input type="date" @bind="parData.DateIssued" class="form-input" />
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Date Received</label>
+                <input type="date" @bind="parData.DateReceived" class="form-input" />
+            </div>
+        </div>
+
+        <!-- Acquisition Details -->
+        <div class="section-card">
+            <div class="section-header">
+                <span>💰</span>
+                <h3 class="section-title">Acquisition Details</h3>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label required">Source of Fund</label>
+                    <input type="text" @bind="parData.FundSource"
+                           @oninput="() => errors.Remove(nameof(parData.FundSource))"
+                           class="form-input @(errors.ContainsKey(nameof(parData.FundSource)) ? "input-error" : "")"
+                           placeholder="e.g. General Fund – National" />
+                    @if (errors.TryGetValue(nameof(parData.FundSource), out var e4))
+                    {
+                        <span class="field-error">@e4</span>
+                    }
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Fund Cluster</label>
+                    <select @bind="parData.FundCluster" class="form-select">
+                        <option value="">— Select Fund Cluster —</option>
+                        <option value="National Fund">National Fund</option>
+                        <option value="Local Fund">Local Fund</option>
+                        <option value="Foreign Fund">Foreign Fund</option>
+                        <option value="Trust Fund">Trust Fund</option>
+                        <option value="Special Fund">Special Fund</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Supplier / Donor</label>
+                    <input type="text" @bind="parData.Supplier" class="form-input" placeholder="Supplier or donor name" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date Acquired</label>
+                    <input type="date" @bind="parData.DateAcquired" class="form-input" />
+                </div>
+            </div>
+
+            
+        </div>
+    </div>
+
+    <!-- ── Property Items ── -->
+    <div class="items-section">
+        <div class="items-header">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+                <span>🏢</span>
+                <h3 class="section-title" style="margin:0;">Property Items (≥ ₱50,000)</h3>
+            </div>
+            <button class="add-item-btn" @onclick="OpenInventoryModal">📦 Add from Inventory</button>
+        </div>
+
+        @if (errors.ContainsKey("Items"))
+        {
+            <div class="items-error">⚠️ @errors["Items"]</div>
+        }
+
+        <div class="items-table-wrapper">
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th style="width:3%;">#</th>
+                        <th style="width:28%;">Property Description</th>
+                        <th style="width:6%;">Unit</th>
+                        <th style="width:5%;">Qty</th>
+                        <th style="width:11%;">Unit Cost</th>
+                        <th style="width:11%;">Total Cost</th>
+                        <th style="width:20%;">PAR / Property No.</th>
+                        <th style="width:14%;">Serial No.</th>
+                        <th style="width:5%;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!parData.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="9" style="text-align:center;padding:2.5rem;color:#94a3b8;">
+                                <div style="font-size:1.8rem;margin-bottom:0.4rem;">📭</div>
+                                <p style="font-size:0.8rem;">No items yet. Click <strong>Add Item</strong> to get started.</p>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var (item, index) in parData.Items.Select((x, i) => (x, i)))
+                        {
+                            <tr>
+                                <td style="text-align:center;font-weight:600;color:#94a3b8;font-size:0.72rem;">@(index + 1)</td>
+                                <td>
+                                    <div class="item-name">@item.Description</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Specs))
+                                    {
+                                        <div class="item-desc">@item.Specs</div>
+                                    }
+                                </td>
+                                <td><strong>@item.Unit</strong></td>
+                                <td style="text-align:center;"><strong>@item.Quantity</strong></td>
+                                <td class="cost-cell">₱@item.UnitCost.ToString("N2")</td>
+                                <td class="cost-cell"><strong>₱@((item.Quantity * item.UnitCost).ToString("N2"))</strong></td>
+                                <td><span class="stockno-badge">@item.ParNumber</span></td>
+                                <td><span class="serial-badge">@item.SerialNumber</span></td>
+                                <td style="text-align:center;">
+                                    <button class="action-icon-btn" title="Edit" @onclick="() => OpenEditModal(item)">✏️</button>
+                                    <button class="action-icon-btn" title="Remove" @onclick="() => RequestRemove(item)">✕</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                @if (parData.Items.Any())
+                {
+                    <tfoot>
+                        <tr class="grand-total-row">
+                            <td colspan="5" style="text-align:right;padding-right:1rem;">GRAND TOTAL:</td>
+                            <td colspan="5">₱@parData.Items.Sum(i => i.Quantity * i.UnitCost).ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Signatories | PAR Summary ── -->
+    <div class="section-row">
+        <div class="section-card">
+            <div class="section-header">
+                <span>✍️</span>
+                <h3 class="section-title">Signatories</h3>
+            </div>
+
+            <div class="form-group form-group-full">
+                <label class="form-label required">Approved By</label>
+                <input type="text" @bind="parData.ApprovedBy"
+                       @oninput="() => errors.Remove(nameof(parData.ApprovedBy))"
+                       class="form-input @(errors.ContainsKey(nameof(parData.ApprovedBy)) ? "input-error" : "")"
+                       placeholder="e.g. MARILYN S. ANDALES EdD, CESO V" />
+                @if (errors.TryGetValue(nameof(parData.ApprovedBy), out var e5))
+                {
+                    <span class="field-error">@e5</span>
+                }
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Designation / Position</label>
+                    <input type="text" @bind="parData.ApprovedByDesignation" class="form-input"
+                           placeholder="e.g. Schools Division Superintendent" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Office</label>
+                    <input type="text" @bind="parData.ApprovedByOffice" class="form-input"
+                           placeholder="e.g. Division Office" />
+                </div>
+            </div>
+        </div>
+
+        <!-- PAR Summary -->
+        <div class="section-card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0.5rem;">
+            <div style="font-size:0.65rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">PAR Summary</div>
+            <div style="font-size:2.2rem;font-weight:700;color:rgb(5,39,103);">₱@parData.Items.Sum(i => i.Quantity * i.UnitCost).ToString("N2")</div>
+            <div style="font-size:0.78rem;color:#94a3b8;">@parData.Items.Count item(s) total</div>
+            <div style="width:100%;border-top:1px solid #f1f5f9;margin-top:0.5rem;padding-top:0.75rem;display:flex;flex-direction:column;gap:0.3rem;align-items:center;text-align:center;">
+                <div style="font-size:0.75rem;color:#374151;"><strong>Fund:</strong> @(string.IsNullOrEmpty(parData.FundSource) ? "—" : parData.FundSource)</div>
+                <div style="font-size:0.75rem;color:#374151;"><strong>Cluster:</strong> @(string.IsNullOrEmpty(parData.FundCluster) ? "—" : parData.FundCluster)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Signature Preview ── -->
+    <div class="signatures-section">
+        <div class="section-header" style="margin-bottom:1.25rem;">
+            <span>✍️</span>
+            <h3 class="section-title">Signature Preview</h3>
+        </div>
+        <div class="signatures-grid">
+            <div class="signature-block">
+                <div class="sig-title">Received By (Accountable Person)</div>
+                <div class="sig-line">@parData.AccountablePerson</div>
+                <div class="sig-role">@(string.IsNullOrEmpty(parData.Position) ? "Accountable Person" : parData.Position)</div>
+                <div class="sig-role">@(string.IsNullOrEmpty(parData.Office) ? "—" : parData.Office)</div>
+                <div class="sig-role">Date: __________</div>
+            </div>
+            <div class="signature-block">
+                <div class="sig-title">Approved By</div>
+                <div class="sig-line">@parData.ApprovedBy</div>
+                <div class="sig-role">@(string.IsNullOrEmpty(parData.ApprovedByDesignation) ? "Schools Division Superintendent" : parData.ApprovedByDesignation)</div>
+                <div class="sig-role">@(string.IsNullOrEmpty(parData.ApprovedByOffice) ? "Division Office" : parData.ApprovedByOffice)</div>
+                <div class="sig-role">Date: __________</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Action Buttons ── -->
+    <div class="action-buttons">
+        <button class="btn btn-cancel" @onclick="Cancel">
+            @(isViewOnly || parData.Status is "Approved" or "Rejected" ? "Back to List" : "Cancel")
+        </button>
+        @if (!isViewOnly && parData.Status is not "Approved" and not "Rejected")
+        {
+            <button class="btn btn-draft" @onclick="SaveAsDraft">Save as Draft</button>
+        }
+        <button class="btn btn-pdf" @onclick="async () => await GeneratePdfAsync()">📄 Generate PDF</button>
+        @if (!isViewOnly && parData.Status is not "Approved" and not "Rejected")
+        {
+            <button class="btn btn-submit" @onclick="SubmitPAR">
+                @(isEditMode ? "Update PAR" : "Submit PAR")
+            </button>
+        }
+    </div>
+</div>
+
+<!-- ── Edit / Add Item Modal ── -->
+<div class="modal-overlay @(showEditModal ? "active" : "")" @onclick="CloseEditModal">
+    <div class="rip-modal" @onclick:stopPropagation="true">
+        <div class="rip-modal-header">
+            <h3 class="rip-modal-title">@(isNewItem ? "➕ Add Property Item" : "✏️ Edit Property Item")</h3>
+            <button class="rip-modal-close" @onclick="CloseEditModal">✕</button>
+        </div>
+
+        @if (editingItem != null)
+        {
+            <div class="rip-modal-body">
+                <p class="mf-section-title">Property Description</p>
+                <div class="mf-group-full">
+                    <label class="mf-label required">Property Name</label>
+                    <input type="text" @bind="editingItem.Description" class="mf-input" style="width:100%;"
+                           placeholder="e.g. Air Conditioning Unit" />
+                </div>
+                <div class="mf-group-full">
+                    <label class="mf-label">Specifications</label>
+                    <input type="text" @bind="editingItem.Specs" class="mf-input" style="width:100%;"
+                           placeholder="Brand, model, specifications..." />
+                </div>
+
+                <p class="mf-section-title" style="margin-top:0.75rem;">Quantity &amp; Cost</p>
+                <div class="mf-row">
+                    <div class="mf-group">
+                        <label class="mf-label">Unit</label>
+                        <select @bind="editingItem.Unit" class="mf-select">
+                            <option value="Unit">Unit</option>
+                            <option value="Set">Set</option>
+                            <option value="Piece">Piece</option>
+                            <option value="Lot">Lot</option>
+                        </select>
+                    </div>
+                    <div class="mf-group">
+                        <label class="mf-label required">Quantity</label>
+                        <input type="number" @bind="editingItem.Quantity" class="mf-input" min="1" />
+                    </div>
+                </div>
+                <div class="mf-row">
+                    <div class="mf-group">
+                        <label class="mf-label required">Unit Cost (₱)</label>
+                        <input type="number" step="0.01" @bind="editingItem.UnitCost" class="mf-input" />
+                    </div>
+                    <div class="mf-group">
+                        <label class="mf-label">Model</label>
+                        <input type="text" @bind="editingItem.Model" class="mf-input"
+                               placeholder="e.g. HP EliteDesk 800" />
+                    </div>
+                </div>
+                <div class="mf-row">
+                    <div class="mf-group">
+                        <label class="mf-label">Serial No.</label>
+                        <input type="text" @bind="editingItem.SerialNumber" class="mf-input" />
+                    </div>
+                    <div class="mf-group">
+                        <label class="mf-label">PAR / Property No. <small style="color:#94a3b8;font-weight:400;">(auto if blank)</small></label>
+                        <input type="text" @bind="editingItem.ParNumber" class="mf-input"
+                               placeholder="Leave blank to auto-generate" />
+                    </div>
+                </div>
+                <div class="mf-computed">
+                    <div class="mf-computed-label">Total Cost (Qty × Unit Cost)</div>
+                    <div class="mf-computed-value">₱@((editingItem.Quantity * editingItem.UnitCost).ToString("N2"))</div>
+                </div>
+            </div>
+            <div class="rip-modal-footer">
+                <button class="btn btn-cancel" @onclick="CloseEditModal">Cancel</button>
+                <button class="btn btn-submit" @onclick="SaveEditedItem">@(isNewItem ? "Add Item" : "Save Changes")</button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ── Remove Confirm Modal ── -->
+<div class="modal-overlay @(showRemoveModal ? "active" : "")" @onclick="CloseRemoveModal">
+    <div class="confirm-modal" @onclick:stopPropagation="true">
+        <div style="padding:0.85rem 1.25rem;background:linear-gradient(to right,#dc2626,#b91c1c);display:flex;justify-content:space-between;align-items:center;">
+            <span style="color:white;font-size:0.85rem;font-weight:600;">Confirm Remove</span>
+            <button class="rip-modal-close" @onclick="CloseRemoveModal">✕</button>
+        </div>
+        <div style="padding:1.5rem;text-align:center;">
+            <p style="font-size:0.9rem;font-weight:600;color:#1e293b;margin:0 0 0.5rem;">Remove Item?</p>
+            <p style="font-size:0.82rem;color:#64748b;">Remove <strong>"@itemToRemove?.Description"</strong> from this PAR?</p>
+            <p style="font-size:0.75rem;color:#94a3b8;margin-top:0.3rem;">This cannot be undone.</p>
+            <div style="display:flex;gap:0.6rem;margin-top:1.25rem;">
+                <button class="confirm-btn confirm-btn-keep" @onclick="CloseRemoveModal">Keep</button>
+                <button class="confirm-btn confirm-btn-remove" @onclick="ConfirmRemove">Remove</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Inventory Picker Modal ── -->
+<div class="modal-overlay @(showInventoryModal ? "active" : "")" @onclick="CloseInventoryModal">
+    <div class="rip-modal" style="max-width:960px;" @onclick:stopPropagation="true">
+
+        <div class="rip-modal-header">
+            <h3 class="rip-modal-title">📦 Add from Inventory — Accountable Property Items</h3>
+            <button class="rip-modal-close" @onclick="CloseInventoryModal">✕</button>
+        </div>
+
+        <!-- Filter strip -->
+        <div style="padding:0.6rem 1.25rem;background:linear-gradient(to right,#f8fafc,#eff6ff);border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+                <label style="font-size:0.65rem;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Property No.</label>
+                <select @bind="propertyNoFilter" class="form-select" style="font-size:0.75rem;padding:0.3rem 0.6rem;width:180px;">
+                    <option value="">All</option>
+                    @foreach (var prefix in propertyNoPrefixes)
+                    {
+                        <option value="@prefix">@prefix</option>
+                    }
+                </select>
+            </div>
+            <div style="flex:1;min-width:160px;">
+                <input type="text" @bind="inventorySearch" @bind:event="oninput"
+                       class="form-input" style="font-size:0.75rem;padding:0.3rem 0.6rem;width:100%;"
+                       placeholder="Search item name or description..." />
+            </div>
+            <div style="font-size:0.75rem;color:#1d4ed8;font-weight:600;">
+                @FilteredInventory.Count(i => i.IsSelected) of @FilteredInventory.Count() selected
+            </div>
+        </div>
+
+        <div class="rip-modal-body" style="padding:1rem 1.25rem;">
+            @if (!FilteredInventory.Any())
+            {
+                <div style="text-align:center;padding:2.5rem;color:#94a3b8;">
+                    <div style="font-size:2rem;margin-bottom:0.5rem;">📭</div>
+                    <p style="font-size:0.82rem;font-weight:600;">No items match your filter.</p>
+                </div>
+            }
+            else
+            {
+                <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+                    <table class="inv-table">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;">
+                                    <input type="checkbox" @onchange="e => ToggleSelectAll((bool)(e.Value ?? false))" />
+                                </th>
+                                <th>Property No.</th>
+                                <th>Item Name</th>
+                                <th>Specs / Description</th>
+                                <th>Serial No.</th>
+                                <th style="text-align:right;">Unit Cost</th>
+                                <th style="text-align:center;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in FilteredInventory)
+                            {
+                                var isAvailable = item.Status == "Available";
+                                var rowStyle = isAvailable ? (item.IsSelected ? "background:#eff6ff;" : "") : "opacity:0.5;";
+                                var badgeStyle = isAvailable ? "background:#dcfce7;color:#166534;" : "background:#fee2e2;color:#991b1b;";
+
+                                <tr style="@rowStyle">
+                                    <td>
+                                        @if (isAvailable)
+                                        {
+                                            <input type="checkbox" @bind="item.IsSelected" />
+                                        }
+                                        else
+                                        {
+                                            <input type="checkbox" disabled />
+                                        }
+                                    </td>
+                                    <td><span class="inv-stockno">@item.PropertyNumber</span></td>
+                                    <td style="font-weight:600;">@item.ItemName</td>
+                                    <td style="color:#64748b;font-size:0.75rem;">@item.Description</td>
+                                    <td><span class="serial-badge">@item.SerialNumber</span></td>
+                                    <td style="text-align:right;font-weight:600;color:rgb(5,39,103);">₱@item.UnitCost.ToString("N2")</td>
+                                    <td style="text-align:center;">
+                                        <span class="inv-avail-badge" style="@badgeStyle">@item.Status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="rip-modal-footer">
+            <button class="btn btn-cancel" @onclick="CloseInventoryModal">Cancel</button>
+            <button class="btn btn-submit" @onclick="AddSelectedInventoryItems"
+                    disabled="@(!availableInventory.Any(i => i.IsSelected))">
+                Add Selected (@availableInventory.Count(i => i.IsSelected))
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    //  PARAMETERS  (passed in via URL)
+    [Parameter] public string? DocumentId  { get; set; }
+    [Parameter] public string? ViewMode    { get; set; }
+    [SupplyParameterFromQuery(Name = "department")] public string? DepartmentParam { get; set; }
+
+    //  STATE  (all models defined in ParModels.cs)
+    private ParFormData parData = new();
+    private Dictionary<string, string> errors = new();
+
+    // Modal flags
+    private bool showEditModal     = false;
+    private bool showRemoveModal   = false;
+    private bool showInventoryModal = false;
+    private bool isNewItem         = false;
+    private bool isEditMode        = false;
+    private bool isViewOnly        = false;
+    private int  parCounter        = 1;
+
+    // Item references for edit / remove
+    private ParItem? editingItem  = null;
+    private ParItem? originalItem = null;
+    private ParItem? itemToRemove = null;
+
+    // Inventory picker state
+    private string propertyNoFilter = "";
+    private string inventorySearch  = "";
+    private List<ParInventoryPickerItem> availableInventory = new();
+
+    // Computed filter helpers
+    private List<string> propertyNoPrefixes =>
+        availableInventory
+            .Select(i => i.PropertyNumber.Split('-').Length >= 3
+                ? string.Join("-", i.PropertyNumber.Split('-').Take(3))
+                : i.PropertyNumber)
+            .Distinct().OrderBy(x => x).ToList();
+
+    private IEnumerable<ParInventoryPickerItem> FilteredInventory =>
+        availableInventory.Where(i =>
+            (string.IsNullOrEmpty(propertyNoFilter) ||
+             i.PropertyNumber.StartsWith(propertyNoFilter, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrEmpty(inventorySearch) ||
+             i.ItemName.Contains(inventorySearch, StringComparison.OrdinalIgnoreCase) ||
+             i.Description.Contains(inventorySearch, StringComparison.OrdinalIgnoreCase)));
+
+// initialization
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrEmpty(DepartmentParam))
+        {
+            parData.Office = Uri.UnescapeDataString(DepartmentParam);
+            parData.Location = parData.Office;
+        }
+
+        availableInventory = GetAvailableInventory();
+        isViewOnly = ViewMode?.ToLower() == "view";
+
+        if (!string.IsNullOrEmpty(DocumentId))
+        {
+            isEditMode = true;
+            LoadExistingDocument(DocumentId);
+        }
+        else
+        {
+            parCounter = 1;
+        }
+    }
+
+
+// load document
+    private void LoadExistingDocument(string docId)
+    {
+        parData.ParNumber = docId;
+        switch (docId)
+        {
+            case "PAR001":
+                parData.Status = "Approved";
+                parData.ApprovedBy = "MARILYN S. ANDALES EdD, CESO V";
+                parData.ApprovedDate = DateTime.Now.AddDays(-3);
+                break;
+            case "PAR002":
+                parData.Status = "Submitted";
+                break;
+        }
+    }
+
+// par number generator
+    private string GenerateParNumber()
+    {
+        var year = DateTime.Now.Year;
+        var month = DateTime.Now.ToString("MM");
+        var officeCode = ResolveOfficeCode(parData.Office);
+        return $"DEPED-PAR-{year}-{month}-{parCounter++:000}-{officeCode}";
+    }
+
+    private static string ResolveOfficeCode(string name) => name switch
+    {
+        _ when name.Contains("ICT", StringComparison.OrdinalIgnoreCase) => "ICT",
+        _ when name.Contains("Accounting", StringComparison.OrdinalIgnoreCase) => "ACC",
+        _ when name.Contains("Budget", StringComparison.OrdinalIgnoreCase) => "BUD",
+        _ when name.Contains("HRMD", StringComparison.OrdinalIgnoreCase) => "HRMD",
+        _ when name.Contains("Admin", StringComparison.OrdinalIgnoreCase) => "ADMIN",
+        _ => "DIV"
+    };
+
+// static sample datas
+    private List<ParInventoryPickerItem> GetAvailableInventory() =>
+    [
+        new() { Id=1, PropertyNumber="DEPED-PAR-2025-001", ItemName="Air Conditioning Unit",    Description="3.0HP Split Type, Inverter",           SerialNumber="ACU2025INV001", UnitCost=55000,  Status="Available" },
+        new() { Id=2, PropertyNumber="DEPED-PAR-2025-002", ItemName="Server Rack Cabinet",      Description="42U Standard 19-inch",                 SerialNumber="SRC202442U001", UnitCost=75000,  Status="Available" },
+        new() { Id=3, PropertyNumber="DEPED-PAR-2025-003", ItemName="Desktop Computer",         Description="Intel Core i7, 16GB RAM, 512GB SSD",   SerialNumber="DT2025ICT003",  UnitCost=65000,  Status="Available" },
+        new() { Id=4, PropertyNumber="DEPED-PAR-2025-004", ItemName="Laptop Computer",          Description="Intel Core i5, 8GB RAM, 256GB SSD",    SerialNumber="LT2025ICT004",  UnitCost=55000,  Status="Out of Stock" },
+        new() { Id=5, PropertyNumber="DEPED-PAR-2025-005", ItemName="Photocopier Machine",      Description="A3/A4, 35ppm, Network Ready",          SerialNumber="PC2025ADM005",  UnitCost=120000, Status="Available" },
+    ];
+
+// inventory modal actions
+    private void OpenInventoryModal()
+    {
+        foreach (var i in availableInventory) i.IsSelected = false;
+        propertyNoFilter = "";
+        inventorySearch = "";
+        showInventoryModal = true;
+    }
+
+    private void CloseInventoryModal() => showInventoryModal = false;
+
+    private void ToggleSelectAll(bool value)
+    {
+        foreach (var i in FilteredInventory.Where(x => x.Status == "Available"))
+            i.IsSelected = value;
+    }
+
+    private void AddSelectedInventoryItems()
+    {
+        foreach (var inv in availableInventory.Where(i => i.IsSelected))
+            parData.Items.Add(new ParItem
+            {
+                Description = inv.ItemName,
+                Specs = inv.Description,
+                Model = "",
+                Unit = "Unit",
+                Quantity = 1,
+                ParNumber = inv.PropertyNumber,
+                SerialNumber = inv.SerialNumber,
+                UnitCost = inv.UnitCost,
+            });
+
+        errors.Remove("Items");
+        CloseInventoryModal();
+    }
+
+// item crud
+    private void OpenEditModal(ParItem item)
+    {
+        isNewItem = false;
+        originalItem = item;
+        editingItem = new ParItem
+        {
+            Description = item.Description,
+            Specs = item.Specs,
+            Model = item.Model,
+            Unit = item.Unit,
+            Quantity = item.Quantity,
+            UnitCost = item.UnitCost,
+            ParNumber = item.ParNumber,
+            SerialNumber = item.SerialNumber,
+        };
+        showEditModal = true;
+    }
+
+    private void CloseEditModal() { showEditModal = false; editingItem = null; originalItem = null; }
+
+    private void SaveEditedItem()
+    {
+        if (editingItem == null) return;
+
+        if (string.IsNullOrWhiteSpace(editingItem.ParNumber))
+            editingItem.ParNumber = GenerateParNumber();
+
+        if (isNewItem)
+        {
+            parData.Items.Add(new ParItem
+            {
+                Description = editingItem.Description,
+                Specs = editingItem.Specs,
+                Model = editingItem.Model,
+                Unit = editingItem.Unit,
+                Quantity = editingItem.Quantity,
+                UnitCost = editingItem.UnitCost,
+                ParNumber = editingItem.ParNumber,
+                SerialNumber = editingItem.SerialNumber,
+            });
+        }
+        else if (originalItem != null)
+        {
+            originalItem.Description = editingItem.Description;
+            originalItem.Specs = editingItem.Specs;
+            originalItem.Model = editingItem.Model;
+            originalItem.Unit = editingItem.Unit;
+            originalItem.Quantity = editingItem.Quantity;
+            originalItem.UnitCost = editingItem.UnitCost;
+            originalItem.ParNumber = editingItem.ParNumber;
+            originalItem.SerialNumber = editingItem.SerialNumber;
+        }
+
+        errors.Remove("Items");
+        CloseEditModal();
+    }
+
+    private void RequestRemove(ParItem item) { itemToRemove = item; showRemoveModal = true; }
+    private void CloseRemoveModal() { showRemoveModal = false; itemToRemove = null; }
+    private void ConfirmRemove() { if (itemToRemove != null) parData.Items.Remove(itemToRemove); CloseRemoveModal(); }
+
+// validation
+    private bool Validate()
+    {
+        errors.Clear();
+        if (string.IsNullOrWhiteSpace(parData.AccountablePerson)) errors[nameof(parData.AccountablePerson)] = "Accountable Person is required.";
+        if (string.IsNullOrWhiteSpace(parData.Position)) errors[nameof(parData.Position)] = "Position / Designation is required.";
+        if (string.IsNullOrWhiteSpace(parData.Office)) errors[nameof(parData.Office)] = "Office / Division is required.";
+        if (string.IsNullOrWhiteSpace(parData.FundSource)) errors[nameof(parData.FundSource)] = "Source of Fund is required.";
+        if (string.IsNullOrWhiteSpace(parData.ApprovedBy)) errors[nameof(parData.ApprovedBy)] = "Approved By name is required.";
+        if (!parData.Items.Any()) errors["Items"] = "At least one property item is required.";
+        return errors.Count == 0;
+    }
+
+    private string GetStatusClass() => parData.Status.ToLower() switch
+    {
+        "submitted" => "submitted",
+        "approved" => "approved",
+        "rejected" => "rejected",
+        _ => ""
+    };
+
+// For pdf generation
+    private async Task GeneratePdfAsync()
+    {
+        if (!Validate()) return;
+        try
+        {
+            var pdfGenerator = new ParPdfGenerator();
+            var bytes = pdfGenerator.GeneratePdf(BuildPdfData());
+            var fileName = $"PAR_{Sanitize(parData.ParNumber)}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            var filePath = Path.Combine(FileSystem.CacheDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, bytes);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(filePath), Title = "PAR Document" });
+        }
+        catch (Exception ex) { errors["_pdf"] = $"Error generating PDF: {ex.Message}"; }
+    }
+
+    private ParData BuildPdfData() => new()
+    {
+        Division = "DIVISION OF LAPU-LAPU CITY",
+        ParNo = parData.ParNumber,
+        Office = parData.Office,
+        Location = parData.Location,
+        FundCluster = parData.FundCluster,
+        FundSource = parData.FundSource,
+        Supplier = parData.Supplier,
+        DateIssued = parData.DateIssued,
+        ReceivedBy = parData.AccountablePerson,
+        ReceivedByDesignation = parData.Position,
+        ReceivedByOffice = parData.Office,
+        ApprovedBy = parData.ApprovedBy ?? "",
+        ApprovedByDesignation = string.IsNullOrWhiteSpace(parData.ApprovedByDesignation) ? "Schools Division Superintendent" : parData.ApprovedByDesignation,
+        ApprovedByOffice = string.IsNullOrWhiteSpace(parData.ApprovedByOffice) ? "Division Office" : parData.ApprovedByOffice,
+        Items = parData.Items.Select(i => new ParPdfItem
+        {
+            Quantity = i.Quantity,
+            Unit = i.Unit,
+            UnitCost = i.UnitCost,
+            ItemName = i.Description,
+            Description = i.Specs,
+            Model = i.Model,
+            SerialNo = i.SerialNumber,
+            ParNo = i.ParNumber,
+            DateAcquired = parData.DateAcquired.ToString("MM/dd/yyyy"),
+        }).ToList()
+    };
+
+    private static string Sanitize(string name) =>
+        string.Concat(name.Split(Path.GetInvalidFileNameChars()));
+
+    // for submit form
+    private void SubmitPAR()
+    {
+        if (!Validate()) return;
+        if (!isEditMode) { parData.Status = "Submitted"; parData.Date = DateTime.Now; }
+        Navigation.NavigateTo("/counter/ris-ics-par");
+    }
+
+    private void SaveAsDraft() => Navigation.NavigateTo("/counter/ris-ics-par");
+    private void Cancel() => Navigation.NavigateTo("/counter/ris-ics-par");
+}

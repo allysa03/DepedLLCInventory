@@ -1,0 +1,1804 @@
+﻿@page "/counter/property-transfer"
+@page "/counter/property-transfer/{DocumentId}"
+@using System.Collections.Generic
+@using System.Linq
+@using System
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@using Microsoft.JSInterop
+@inject NavigationManager Navigation
+@inject PropertyTransferService TransferService
+@inject IJSRuntime JS
+
+<PageTitle>Personnel Property Transfer</PageTitle>
+
+@if (currentView == "list")
+{
+    <!-- LIST VIEW -->
+    <div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+        <!-- Page header -->
+        <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">Personnel Property Transfer</h1>
+                <p class="text-xs text-gray-500">DepEd Division of Lapu-Lapu City</p>
+            </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="flex items-center gap-2 mb-4">
+            <div class="relative">
+                <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></span>
+                <input style="width:28rem;"
+                       class="pl-8 pr-3 py-1.5 border-2 border-gray-300 rounded-lg text-xs bg-white text-gray-800
+                                      focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                       type="text"
+                       placeholder="Search by transfer no., name, or office..."
+                       @bind="searchTerm"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Transfer No.</th>
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Employee</th>
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">From Office</th>
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">To Office</th>
+                            <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Items</th>
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Reason</th>
+                            <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Date</th>
+                            <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @if (!displayedRecords.Any())
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center py-12">
+                                    <div class="flex flex-col items-center justify-center text-gray-400">
+                                        <div class="text-4xl mb-2">&#128237;</div>
+                                        <p class="text-sm font-medium">No transfer records found</p>
+                                        <p class="text-xs text-gray-400 mt-1">No personnel property transfer records are available.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in displayedRecords)
+                            {
+                                <tr class="transition-all duration-200 hover:bg-blue-50 hover:shadow-sm">
+
+                                    <td class="px-3 py-2.5 border-r border-gray-50">
+                                        <span class="font-bold text-[rgb(5,39,103)] font-mono text-xs tracking-wide">@r.TransferNumber</span>
+                                    </td>
+
+                                    <td class="px-3 py-2.5 border-r border-gray-50">
+                                        <div class="font-semibold text-gray-800 text-xs">@r.EmployeeName</div>
+                                        <div class="text-[10px] text-gray-400 mt-0.5">@r.Position</div>
+                                    </td>
+
+                                    <td class="px-3 py-2.5 text-gray-500 text-xs border-r border-gray-50">@r.FromOffice</td>
+                                    <td class="px-3 py-2.5 font-semibold text-green-800 text-xs border-r border-gray-50">@r.ToOffice</td>
+
+                                    <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
+                                            @r.Items.Count
+                                        </span>
+                                    </td>
+
+                                    <td class="px-3 py-2.5 text-gray-600 text-xs border-r border-gray-50">@r.Reason</td>
+                                    <td class="px-3 py-2.5 text-gray-500 text-xs border-r border-gray-50">@r.DateCreated.ToString("MMM dd, yyyy")</td>
+
+                                    <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                        <button @onclick="() => OpenViewModal(r)"
+                                                class="px-3 py-1.5 bg-blue-500 text-white rounded text-[10px] font-semibold hover:bg-blue-600 transition-all shadow-sm">
+                                            View
+                                        </button>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table footer -->
+            <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
+                <span>
+                    Total: <strong class="text-[rgb(5,39,103)]">@displayedRecords.Count</strong> record(s)
+                    &nbsp;&middot;&nbsp;
+                    <strong class="text-[rgb(5,39,103)]">@displayedRecords.SelectMany(r => r.Items).Count()</strong> item(s)
+                </span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ── View Modal ── -->
+    @if (showViewModal && selectedRecord != null)
+    {
+        <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+            <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+
+                <!-- Modal header -->
+                <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0">
+                    <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                        @selectedRecord.EmployeeName
+                        <span class="opacity-60 font-normal text-xs">&middot; @selectedRecord.TransferNumber</span>
+                    </h2>
+                    <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                            @onclick="CloseViewModal">
+                        &#x2715;
+                    </button>
+                </div>
+
+                <!-- Info strip -->
+                <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 grid grid-cols-3 gap-4 flex-shrink-0">
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Employee</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedRecord.EmployeeName</span>
+                        <span class="text-[10px] text-gray-500 block">@selectedRecord.Position</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Office Transfer</span>
+                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <span class="text-xs text-gray-500">@selectedRecord.FromOffice</span>
+                            <span class="text-gray-400">&rarr;</span>
+                            <span class="text-xs font-semibold text-green-800">@selectedRecord.ToOffice</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Reason</span>
+                        <div class="flex gap-1.5 mt-1 flex-wrap">
+                            <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-[10px] font-semibold">@selectedRecord.Reason</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Effective Date</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedRecord.EffectiveDate.ToString("MMMM dd, yyyy")</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Date Created</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedRecord.DateCreated.ToString("MMMM dd, yyyy")</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Approved By</span>
+                        <span class="text-xs text-gray-800 font-semibold">@(string.IsNullOrEmpty(selectedRecord.ApprovedBy) ? "—" : selectedRecord.ApprovedBy)</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(selectedRecord.Remarks))
+                    {
+                        <div class="col-span-3">
+                            <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Remarks</span>
+                            <span class="text-xs text-gray-800 font-semibold">@selectedRecord.Remarks</span>
+                        </div>
+                    }
+                </div>
+
+                <!-- Items table -->
+                <div class="p-4 bg-gray-50 overflow-y-auto flex-1">
+                    <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                        Properties / Equipment Transferred &mdash; @selectedRecord.Items.Count item(s)
+                        &nbsp;&middot;&nbsp; Total: <strong class="text-[rgb(5,39,103)]">&#8369;@selectedRecord.Items.Sum(i => i.TotalCost).ToString("N2")</strong>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                        <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10 w-8">#</th>
+                                        <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Type</th>
+                                        <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Item / Description</th>
+                                        <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit</th>
+                                        <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Qty</th>
+                                        <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Property No.</th>
+                                        <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Serial No.</th>
+                                        <th class="px-2 py-2 text-right font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit Cost</th>
+                                        <th class="px-2 py-2 text-right font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Total Cost</th>
+                                        <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Condition</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    @foreach (var (item, idx) in selectedRecord.Items.Select((x, i) => (x, i)))
+                                    {
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="px-2 py-2 text-center text-gray-400 font-semibold border-r border-gray-50">@(idx + 1)</td>
+                                            <td class="px-2 py-2 text-center border-r border-gray-50">
+                                                <span class="@DocTypeBadge(item.DocumentType) px-1.5 py-0.5 rounded text-[10px] font-bold font-mono">@item.DocumentType</span>
+                                            </td>
+                                            <td class="px-2 py-2 border-r border-gray-50">
+                                                <div class="font-semibold text-gray-800">@item.ItemName</div>
+                                                @if (!string.IsNullOrEmpty(item.Description))
+                                                {
+                                                    <div class="text-[10px] text-gray-400 mt-0.5">@item.Description</div>
+                                                }
+                                            </td>
+                                            <td class="px-2 py-2 text-center border-r border-gray-50">@item.Unit</td>
+                                            <td class="px-2 py-2 text-center font-bold border-r border-gray-50">@item.Quantity</td>
+                                            <td class="px-2 py-2 border-r border-gray-50">
+                                                <span class="font-mono text-[10px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-200">@item.PropertyNumber</span>
+                                            </td>
+                                            <td class="px-2 py-2 border-r border-gray-50">
+                                                <span class="font-mono text-[10px] bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200">@item.SerialNumber</span>
+                                            </td>
+                                            <td class="px-2 py-2 text-right text-gray-600 border-r border-gray-50">&#8369;@item.UnitCost.ToString("N2")</td>
+                                            <td class="px-2 py-2 text-right font-bold text-[rgb(5,39,103)] border-r border-gray-50">&#8369;@item.TotalCost.ToString("N2")</td>
+                                            <td class="px-2 py-2 text-center">
+                                                <span class="@ConditionBadge(item.Condition) px-1.5 py-0.5 rounded text-[10px] font-semibold">@item.Condition</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-blue-50">
+                                        <td colspan="8" class="px-2 py-2 text-right text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider border-t-2 border-[rgb(5,39,103)]">Grand Total</td>
+                                        <td class="px-2 py-2 text-right font-bold text-[rgb(5,39,103)] border-t-2 border-[rgb(5,39,103)]">&#8369;@selectedRecord.Items.Sum(i => i.TotalCost).ToString("N2")</td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal footer -->
+                <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end items-center gap-2 flex-shrink-0">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all"
+                            @onclick="CloseViewModal">
+                        Close
+                    </button>
+                    <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all shadow flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                            @onclick="() => ViewModalGeneratePdf(selectedRecord)"
+                            disabled="@pdfGenerating">
+                        @if (pdfGenerating)
+                        {
+                            <span>Generating...</span>
+                        }
+                        else
+                        {
+                            <span>&#128196; Generate PDF</span>
+                        }
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    }
+}
+else
+{
+    <!-- FORM VIEW -->
+    <style>
+        .pt-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem;
+            background: #f8f9fa;
+        }
+
+        .pt-header-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem 2rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #e5e7eb;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            padding-left: 1rem;
+        }
+
+        .pt-logo-circle {
+            width: 64px;
+            height: 64px;
+            background: #e8eef7;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+            .pt-logo-circle img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                padding: 8px;
+            }
+
+        .header-gov {
+            font-size: 0.6rem;
+            color: #7c8ba1;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        .header-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0.25rem 0 0;
+        }
+
+        .header-sub {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin: 0.15rem 0 0;
+        }
+
+        .header-right {
+            text-align: right;
+            padding-right: 1rem;
+        }
+
+        .header-info-item {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.3rem;
+            font-size: 0.8rem;
+        }
+
+        .header-info-label {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .header-info-value {
+            font-weight: 700;
+            color: rgb(5,39,103);
+            font-size: 0.85rem;
+        }
+
+        .f-status-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background: #fef3c7;
+            color: #b45309;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+            .f-status-badge.approved {
+                background: #dcfce7;
+                color: #14532d;
+            }
+
+            .f-status-badge.submitted {
+                background: #dbeafe;
+                color: #1e40af;
+            }
+
+            .f-status-badge.rejected {
+                background: #fee2e2;
+                color: #991b1b;
+            }
+
+        .yellow-banner {
+            background: #fffbeb;
+            padding: 0.65rem 1.25rem;
+            margin-bottom: 1.25rem;
+            border-left: 3px solid #f59e0b;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #78350f;
+        }
+
+        .section-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .section-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.6rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 0;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .form-group-full {
+            grid-column: 1 / -1;
+        }
+
+        .form-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #374151;
+        }
+
+            .form-label.required::after {
+                content: " *";
+                color: #dc2626;
+            }
+
+        .form-input {
+            padding: 0.45rem 0.65rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            background: white;
+            color: #1e293b;
+            font-family: inherit;
+            transition: border-color 0.15s;
+        }
+
+            .form-input:focus {
+                outline: none;
+                border-color: rgb(5,39,103);
+                box-shadow: 0 0 0 2px rgba(5,39,103,0.08);
+            }
+
+            .form-input[readonly] {
+                background: #f8fafc;
+                color: #64748b;
+            }
+
+        .form-select {
+            padding: 0.45rem 0.65rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            background: white;
+            color: #1e293b;
+            font-family: inherit;
+        }
+
+            .form-select:focus {
+                outline: none;
+                border-color: rgb(5,39,103);
+            }
+
+        .form-textarea {
+            padding: 0.45rem 0.65rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 70px;
+        }
+
+        .input-error {
+            border-color: #ef4444;
+        }
+
+        .field-error {
+            font-size: 0.68rem;
+            color: #dc2626;
+            margin-top: 0.2rem;
+        }
+
+        .person-picker-btn {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.55rem 0.75rem;
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            transition: all 0.15s;
+            font-family: inherit;
+        }
+
+            .person-picker-btn:hover {
+                border-color: rgb(5,39,103);
+                background: #eff6ff;
+            }
+
+            .person-picker-btn.filled {
+                border-style: solid;
+                border-color: #bfdbfe;
+                background: #eff6ff;
+                color: #1e293b;
+            }
+
+        .person-name {
+            font-weight: 600;
+            font-size: 0.82rem;
+            color: #1e293b;
+            text-align: left;
+        }
+
+        .person-sub {
+            font-size: 0.68rem;
+            color: #94a3b8;
+            margin-top: 0.1rem;
+            text-align: left;
+        }
+
+        .items-section {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .items-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.6rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .items-error {
+            margin-bottom: 0.75rem;
+            padding: 0.5rem 0.85rem;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            color: #dc2626;
+        }
+
+        .items-table-wrapper {
+            overflow-x: auto;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+            .items-table th {
+                padding: 0.6rem 0.5rem;
+                text-align: left;
+                border-bottom: 2px solid #e5e7eb;
+                font-size: 0.65rem;
+                font-weight: 700;
+                color: rgb(5,39,103);
+                text-transform: uppercase;
+                background: #f0f7ff;
+            }
+
+            .items-table td {
+                padding: 0.65rem 0.5rem;
+                border-bottom: 1px solid #f1f5f9;
+                vertical-align: middle;
+            }
+
+            .items-table tbody tr:hover {
+                background: #f8fafc;
+            }
+
+        .item-name {
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .item-desc {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-top: 0.1rem;
+        }
+
+        .cost-cell {
+            font-weight: 600;
+            color: rgb(5,39,103);
+        }
+
+        .stockno-badge {
+            display: inline-flex;
+            padding: 0.15rem 0.5rem;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #bfdbfe;
+        }
+
+        .serial-badge {
+            display: inline-flex;
+            padding: 0.15rem 0.5rem;
+            background: #f3e8ff;
+            color: #6b21a8;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #e9d5ff;
+        }
+
+        .type-badge-ics {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-family: 'Courier New', monospace;
+        }
+
+        .type-badge-par {
+            background: #f3e8ff;
+            color: #6b21a8;
+            border: 1px solid #e9d5ff;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-family: 'Courier New', monospace;
+        }
+
+        .grand-total-row {
+            background: #f0f9ff;
+        }
+
+            .grand-total-row td {
+                padding: 0.85rem 0.5rem;
+                font-size: 0.85rem;
+                color: rgb(5,39,103);
+                font-weight: 700;
+                border-top: 1.5px solid #bae6fd;
+            }
+
+        .cond-select {
+            padding: 0.3rem 0.5rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            background: white;
+            color: #1e293b;
+            min-width: 100px;
+            font-family: inherit;
+        }
+
+        .action-icon-btn {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 0.25rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            transition: all 0.15s;
+        }
+
+            .action-icon-btn:hover {
+                color: #dc2626;
+                background: #fef2f2;
+            }
+
+        .add-item-btn {
+            background: rgb(5,39,103);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: background 0.15s;
+            font-family: inherit;
+        }
+
+            .add-item-btn:hover {
+                background: rgb(3,30,80);
+            }
+
+            .add-item-btn:disabled {
+                background: #94a3b8;
+                cursor: not-allowed;
+            }
+
+        .signatures-section {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .signatures-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2rem;
+        }
+
+        .signature-block {
+            text-align: center;
+        }
+
+        .sig-title {
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: rgb(5,39,103);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.4rem;
+        }
+
+        .sig-line {
+            border-top: 1.5px solid #374151;
+            margin: 3rem 0 0.4rem;
+            padding-top: 0.4rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #1e293b;
+            min-height: 1.2rem;
+        }
+
+        .sig-role {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin-top: 0.2rem;
+        }
+
+        .summary-section-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            padding: 1.25rem 1.5rem;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .fbtn {
+            padding: 0.6rem 1.25rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-family: inherit;
+        }
+
+        .fbtn-cancel {
+            background: white;
+            color: #374151;
+            border: 1.5px solid #d1d5db;
+        }
+
+        .fbtn-draft {
+            background: white;
+            color: #059669;
+            border: 1.5px solid #059669;
+        }
+
+        .fbtn-pdf {
+            background: #059669;
+            color: white;
+        }
+
+        .fbtn-submit {
+            background: rgb(5,39,103);
+            color: white;
+        }
+
+        .fbtn-cancel:hover {
+            background: #f3f4f6;
+        }
+
+        .fbtn-draft:hover {
+            background: #f0fdf4;
+        }
+
+        .fbtn-pdf:hover {
+            background: #047857;
+        }
+
+        .fbtn-submit:hover {
+            background: rgb(3,30,80);
+        }
+
+        .fbtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+        }
+
+            .modal-overlay.active {
+                display: flex;
+            }
+
+        .rip-modal {
+            background: white;
+            border-radius: 12px;
+            width: 92%;
+            max-width: 900px;
+            max-height: 90vh;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .rip-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.85rem 1.25rem;
+            background: linear-gradient(to right, rgb(5,39,103), rgb(3,30,80));
+            flex-shrink: 0;
+        }
+
+        .rip-modal-title {
+            margin: 0;
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .rip-modal-close {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+            .rip-modal-close:hover {
+                background: rgba(255,255,255,0.25);
+            }
+
+        .rip-modal-body {
+            padding: 1.25rem 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .rip-modal-footer {
+            display: flex;
+            gap: 0.6rem;
+            justify-content: flex-end;
+            padding: 0.85rem 1.25rem;
+            border-top: 1px solid #f1f5f9;
+            background: #fafafa;
+            flex-shrink: 0;
+        }
+
+        .filter-strip {
+            padding: 0.6rem 1.25rem;
+            background: linear-gradient(to right, #f8fafc, #eff6ff);
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        .inv-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+            .inv-table th {
+                padding: 0.55rem 0.65rem;
+                text-align: left;
+                border-bottom: 2px solid #e5e7eb;
+                font-size: 0.65rem;
+                color: #64748b;
+                text-transform: uppercase;
+                background: #f8fafc;
+                position: sticky;
+                top: 0;
+                z-index: 1;
+            }
+
+            .inv-table td {
+                padding: 0.65rem;
+                border-bottom: 1px solid #f1f5f9;
+                font-size: 0.8rem;
+            }
+
+            .inv-table tbody tr:hover {
+                background: #f8fafc;
+            }
+
+            .inv-table tbody tr.row-selected {
+                background: #eff6ff;
+            }
+
+        .inv-avail-badge {
+            display: inline-block;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+
+        .badge-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-resigned {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .badge-retired {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .sel-btn {
+            background: rgb(5,39,103);
+            color: white;
+            border: none;
+            padding: 0.3rem 0.75rem;
+            border-radius: 5px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+            .sel-btn:hover {
+                background: rgb(3,30,80);
+            }
+
+        @@media (max-width: 1024px) {
+            .section-row {
+                grid-template-columns: 1fr;
+            }
+
+            .signatures-grid {
+                grid-template-columns: 1fr;
+                gap: 1.5rem;
+            }
+        }
+    </style>
+
+    <div class="pt-container">
+
+        <!-- Header -->
+        <div class="pt-header-card">
+            <div class="header-left">
+                <div class="pt-logo-circle">
+                    <img src="images/republic_logo.png" alt="Logo" onerror="this.style.display='none'" />
+                </div>
+                <div>
+                    <p class="header-gov">DepEd Division of Lapu-Lapu City</p>
+                    <h1 class="header-title">PROPERTY TRANSFER SLIP</h1>
+                    <p class="header-sub">ICS / PAR &middot; Transfer to New Custodian / End-User</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="header-info-item">
+                    <span class="header-info-label">Transfer No:</span>
+                    <span class="header-info-value">@formData.TransferNumber</span>
+                </div>
+                <div class="header-info-item">
+                    <span class="header-info-label">Date:</span>
+                    <span class="header-info-value">@formData.Date.ToString("MMM dd, yyyy")</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Banner -->
+        <div class="yellow-banner">
+            @if (formData.Status == "Approved")
+            {
+                <span>&#9989; <strong>APPROVED</strong> &middot; Approved by <strong>@formData.ApprovedBy</strong></span>
+            }
+            else if (formData.Status == "Submitted")
+            {
+                <span>&#128228; <strong>SUBMITTED</strong> &middot; Pending Approval &middot; @formData.Date.ToString("MMM dd, yyyy")</span>
+            }
+            else
+            {
+                <span>&#128203; <strong>DRAFT &mdash; Pending Submission</strong> &middot; Last edited: @DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")</span>
+            }
+        </div>
+
+        <!-- From | To -->
+        <div class="section-row">
+
+            <!-- FROM -->
+            <div class="section-card">
+                <div class="section-header"><span>&#128100;</span><h3 class="section-title">From (Current Custodian)</h3></div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Employee / Custodian</label>
+                    <button class="person-picker-btn @(fromPerson != null ? "filled" : "")" @onclick='() => OpenPersonnelPicker("from")'>
+                        @if (fromPerson != null)
+                        {
+                            <div>
+                                <div class="person-name">@fromPerson.FullName</div>
+                                <div class="person-sub">@fromPerson.Position &middot; @fromPerson.Office</div>
+                            </div>
+                            <span style="color:#94a3b8;font-size:0.75rem;">Change &#9998;</span>
+                        }
+                        else
+                        {
+                            <span>Click to select employee...</span>
+                            <span style="color:#94a3b8;">&#128269;</span>
+                        }
+                    </button>
+                    @if (errors.ContainsKey("From"))
+                    {
+                        <span class="field-error">@errors["From"]</span>
+                    }
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Position</label>
+                        <input type="text" value="@(fromPerson?.Position ?? "")" readonly class="form-input" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Office / Division</label>
+                        <input type="text" value="@(fromPerson?.Office ?? "")" readonly class="form-input" />
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label required">Reason</label>
+                        <select @bind="formData.Reason" class="form-select @(errors.ContainsKey("Reason") ? "input-error" : "")">
+                            <option value="">Select reason</option>
+                            <option value="Resignation">Resignation</option>
+                            <option value="Retirement">Retirement</option>
+                            <option value="Reassignment">Reassignment</option>
+                            <option value="End of Contract">End of Contract</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        @if (errors.ContainsKey("Reason"))
+                        {
+                            <span class="field-error">@errors["Reason"]</span>
+                        }
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label required">Effective Date</label>
+                        <input type="date" @bind="formData.EffectiveDate" class="form-input" />
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Remarks</label>
+                    <textarea @bind="formData.Remarks" class="form-textarea" placeholder="Additional notes or remarks..."></textarea>
+                </div>
+            </div>
+
+            <!-- TO -->
+            <div class="section-card">
+                <div class="section-header"><span>&#128100;</span><h3 class="section-title">To (New Custodian / End-User)</h3></div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label required">New Custodian</label>
+                    <button class="person-picker-btn @(toPerson != null ? "filled" : "")" @onclick='() => OpenPersonnelPicker("to")'>
+                        @if (toPerson != null)
+                        {
+                            <div>
+                                <div class="person-name">@toPerson.FullName</div>
+                                <div class="person-sub">@toPerson.Position &middot; @toPerson.Office</div>
+                            </div>
+                            <span style="color:#94a3b8;font-size:0.75rem;">Change &#9998;</span>
+                        }
+                        else
+                        {
+                            <span>Click to select new custodian...</span>
+                            <span style="color:#94a3b8;">&#128269;</span>
+                        }
+                    </button>
+                    @if (errors.ContainsKey("To"))
+                    {
+                        <span class="field-error">@errors["To"]</span>
+                    }
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Position</label>
+                        <input type="text" value="@(toPerson?.Position ?? "")" readonly class="form-input" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Office / Division</label>
+                        <input type="text" value="@(toPerson?.Office ?? "")" readonly class="form-input" />
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Location / Room</label>
+                        <input type="text" @bind="formData.ToLocation" class="form-input" placeholder="e.g. ICT Office – 2nd Floor" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label required">Date Received</label>
+                        <input type="date" @bind="formData.DateReceived" class="form-input" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Property Items -->
+        <div class="items-section">
+            <div class="items-header">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <span>&#128230;</span>
+                    <h3 class="section-title" style="margin:0;">Property Items to Transfer</h3>
+                </div>
+                <button class="add-item-btn" @onclick="OpenPropertyPicker" disabled="@(fromPerson == null)">
+                    &#128230; Select from Assigned Items
+                </button>
+            </div>
+
+            @if (errors.ContainsKey("Items"))
+            {
+                <div class="items-error">&#9888; @errors["Items"]</div>
+            }
+
+            <div class="items-table-wrapper">
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th style="width:3%;">#</th>
+                            <th style="width:6%;">Type</th>
+                            <th style="width:25%;">Item / Description</th>
+                            <th style="width:5%;">Unit</th>
+                            <th style="width:4%;">Qty</th>
+                            <th style="width:11%;">Unit Cost</th>
+                            <th style="width:11%;">Total Cost</th>
+                            <th style="width:16%;">Property No.</th>
+                            <th style="width:12%;">Serial No.</th>
+                            <th style="width:10%;">Condition</th>
+                            <th style="width:4%;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!formData.Items.Any())
+                        {
+                            <tr>
+                                <td colspan="11" style="text-align:center;padding:2.5rem;color:#94a3b8;">
+                                    <div style="font-size:1.8rem;margin-bottom:0.4rem;">&#128237;</div>
+                                    <p style="font-size:0.8rem;">No items selected. Select the <strong>From</strong> employee first, then click <strong>Select from Assigned Items</strong>.</p>
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var (item, index) in formData.Items.Select((x, i) => (x, i)))
+                            {
+                                <tr>
+                                    <td style="text-align:center;font-weight:600;color:#94a3b8;font-size:0.72rem;">@(index + 1)</td>
+                                    <td>
+                                        @if (item.DocumentType == "ICS")
+                                        {
+                                            <span class="type-badge-ics">ICS</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="type-badge-par">PAR</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="item-name">@item.ItemName</div>
+                                        @if (!string.IsNullOrEmpty(item.Description))
+                                        {
+                                            <div class="item-desc">@item.Description</div>
+                                        }
+                                    </td>
+                                    <td><strong>@item.Unit</strong></td>
+                                    <td style="text-align:center;"><strong>@item.Quantity</strong></td>
+                                    <td class="cost-cell">&#8369;@item.UnitCost.ToString("N2")</td>
+                                    <td class="cost-cell"><strong>&#8369;@item.TotalCost.ToString("N2")</strong></td>
+                                    <td><span class="stockno-badge">@item.PropertyNumber</span></td>
+                                    <td><span class="serial-badge">@item.SerialNumber</span></td>
+                                    <td>
+                                        <select class="cond-select" value="@item.Condition"
+                                                @onchange="e => item.Condition = e.Value?.ToString() ?? string.Empty">
+                                            <option value="Good">Good</option>
+                                            <option value="Fair">Fair</option>
+                                            <option value="Poor">Poor</option>
+                                            <option value="For Disposal">For Disposal</option>
+                                        </select>
+                                    </td>
+                                    <td style="text-align:center;">
+                                        <button class="action-icon-btn" @onclick="() => RemoveItem(item)">&#x2715;</button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                    @if (formData.Items.Any())
+                    {
+                        <tfoot>
+                            <tr class="grand-total-row">
+                                <td colspan="6" style="text-align:right;padding-right:1rem;">GRAND TOTAL:</td>
+                                <td colspan="5">&#8369;@formData.GrandTotal.ToString("N2")</td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </div>
+
+        <!-- Signatories | Summary -->
+        <div class="section-row">
+            <div class="section-card">
+                <div class="section-header"><span>&#9998;</span><h3 class="section-title">Signatories</h3></div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label required">Approved By</label>
+                    <input type="text" @bind="formData.ApprovedBy"
+                           class="form-input @(errors.ContainsKey("ApprovedBy") ? "input-error" : "")"
+                           placeholder="e.g. MARILYN S. ANDALES EdD, CESO V"
+                           @oninput="() => errors.Remove(nameof(formData.ApprovedBy))" />
+                    @if (errors.ContainsKey("ApprovedBy"))
+                    {
+                        <span class="field-error">@errors["ApprovedBy"]</span>
+                    }
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Designation</label>
+                        <input type="text" @bind="formData.ApprovedByDesignation" class="form-input" placeholder="e.g. Schools Division Superintendent" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Office</label>
+                        <input type="text" @bind="formData.ApprovedByOffice" class="form-input" placeholder="e.g. Division Office" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary -->
+            <div class="summary-section-card">
+                <div style="font-size:0.65rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">Transfer Summary</div>
+                <div style="font-size:2.2rem;font-weight:700;color:rgb(5,39,103);">&#8369;@formData.GrandTotal.ToString("N2")</div>
+                <div style="font-size:0.78rem;color:#94a3b8;">@formData.Items.Count item(s) to transfer</div>
+                <div style="width:100%;border-top:1px solid #f1f5f9;margin-top:0.5rem;padding-top:0.75rem;display:flex;flex-direction:column;gap:0.3rem;align-items:center;text-align:center;">
+                    <div style="font-size:0.75rem;color:#374151;"><strong>Reason:</strong> @(string.IsNullOrEmpty(formData.Reason) ? "—" : formData.Reason)</div>
+                    <div style="font-size:0.75rem;color:#374151;"><strong>Effective:</strong> @formData.EffectiveDate.ToString("MMM dd, yyyy")</div>
+                    <div style="font-size:0.75rem;color:#374151;"><strong>From:</strong> @(fromPerson?.Office ?? "—")</div>
+                    <div style="font-size:0.75rem;color:#374151;"><strong>To:</strong> @(toPerson?.Office ?? "—")</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Signature Preview -->
+        <div class="signatures-section">
+            <div class="section-header" style="margin-bottom:1.25rem;"><span>&#9998;</span><h3 class="section-title">Signature Preview</h3></div>
+            <div class="signatures-grid">
+                <div class="signature-block">
+                    <div class="sig-title">Surrendered By</div>
+                    <div class="sig-line">@(fromPerson?.FullName ?? "")</div>
+                    <div class="sig-role">@(fromPerson?.Position ?? "Custodian / End-User")</div>
+                    <div class="sig-role">@(fromPerson?.Office ?? "—")</div>
+                    <div class="sig-role">Date: __________</div>
+                </div>
+                <div class="signature-block">
+                    <div class="sig-title">Approved By</div>
+                    <div class="sig-line">@formData.ApprovedBy</div>
+                    <div class="sig-role">@(string.IsNullOrEmpty(formData.ApprovedByDesignation) ? "Schools Division Superintendent" : formData.ApprovedByDesignation)</div>
+                    <div class="sig-role">@(string.IsNullOrEmpty(formData.ApprovedByOffice) ? "Division Office" : formData.ApprovedByOffice)</div>
+                    <div class="sig-role">Date: __________</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="fbtn fbtn-cancel" @onclick="BackToList">&#8592; Back to List</button>
+            <button class="fbtn fbtn-draft" @onclick="async () => await SaveAsDraftAsync()">Save as Draft</button>
+            <button class="fbtn fbtn-pdf" @onclick="async () => await GeneratePdf()" disabled="@pdfGenerating">
+                @(pdfGenerating ? "Generating..." : "&#128196; Generate PDF")
+            </button>
+            <button class="fbtn fbtn-submit" @onclick="async () => await SubmitTransferAsync()">Submit Transfer</button>
+        </div>
+
+    </div>
+
+    <!-- Personnel Picker Modal -->
+    <div class="modal-overlay @(showPersonnelPicker ? "active" : "")" @onclick="ClosePersonnelPicker">
+        <div class="rip-modal" @onclick:stopPropagation="true">
+            <div class="rip-modal-header">
+                <h3 class="rip-modal-title">&#128100; @(pickerTarget == "from" ? "Select Current Custodian (From)" : "Select New Custodian (To)")</h3>
+                <button class="rip-modal-close" @onclick="ClosePersonnelPicker">&#x2715;</button>
+            </div>
+            <div class="filter-strip">
+                <input type="text" @bind="personnelSearch" @bind:event="oninput" class="form-input" style="width:100%;"
+                       placeholder="Search by name, employee ID, or office..." />
+            </div>
+            <div class="rip-modal-body">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>Emp. ID</th>
+                            <th>Name</th>
+                            <th>Position</th>
+                            <th>Office</th>
+                            <th style="text-align:center;">Status</th>
+                            <th style="text-align:center;">Select</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in FilteredPersonnel)
+                        {
+                            var sc = p.Status == "Active" ? "badge-active" : p.Status == "Resigned" ? "badge-resigned" : "badge-retired";
+                            <tr @onclick="() => SelectPersonnel(p)" style="cursor:pointer;">
+                                <td style="font-family:monospace;font-size:11px;color:#1d4ed8;">@p.EmployeeId</td>
+                                <td style="font-weight:600;">@p.FullName</td>
+                                <td style="font-size:11px;color:#64748b;">@p.Position</td>
+                                <td style="font-size:11px;color:#64748b;">@p.Office</td>
+                                <td style="text-align:center;"><span class="inv-avail-badge @sc">@p.Status</span></td>
+                                <td style="text-align:center;">
+                                    <button class="sel-btn" @onclick:stopPropagation="true" @onclick="() => SelectPersonnel(p)">Select</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rip-modal-footer">
+                <button class="fbtn fbtn-cancel" @onclick="ClosePersonnelPicker">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Property Picker Modal -->
+    <div class="modal-overlay @(showPropertyPicker ? "active" : "")" @onclick="ClosePropertyPicker">
+        <div class="rip-modal" @onclick:stopPropagation="true">
+            <div class="rip-modal-header">
+                <h3 class="rip-modal-title">&#128230; Items Assigned to @(fromPerson?.FullName ?? "")</h3>
+                <button class="rip-modal-close" @onclick="ClosePropertyPicker">&#x2715;</button>
+            </div>
+            <div class="filter-strip" style="display:flex;gap:1rem;align-items:center;">
+                <input type="text" @bind="propertySearch" @bind:event="oninput" class="form-input" style="flex:1;"
+                       placeholder="Search by item name or property number..." />
+                <span style="font-size:0.75rem;color:#1d4ed8;font-weight:600;white-space:nowrap;">
+                    @assignedItems.Count(i => i.IsSelected) selected
+                </span>
+            </div>
+            <div class="rip-modal-body">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"><input type="checkbox" @onchange="e => ToggleSelectAll((bool)(e.Value ?? false))" /></th>
+                            <th>Type</th>
+                            <th>Property No.</th>
+                            <th>Item Name</th>
+                            <th>Serial No.</th>
+                            <th style="text-align:right;">Unit Cost</th>
+                            <th style="text-align:center;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in FilteredAssignedItems)
+                        {
+                            <tr class="@(item.IsSelected ? "row-selected" : "")">
+                                <td><input type="checkbox" @bind="item.IsSelected" /></td>
+                                <td>
+                                    @if (item.Classification == "ICS")
+                                    {
+                                        <span class="type-badge-ics">ICS</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="type-badge-par">PAR</span>
+                                    }
+                                </td>
+                                <td style="font-family:monospace;font-size:11px;color:#1d4ed8;">@item.PropertyNumber</td>
+                                <td style="font-weight:600;">
+                                    @item.ItemName
+                                    <div style="font-size:10px;color:#94a3b8;">@item.Description</div>
+                                </td>
+                                <td style="font-family:monospace;font-size:11px;color:#6b21a8;">@item.SerialNumber</td>
+                                <td style="text-align:right;font-weight:600;color:rgb(5,39,103);">&#8369;@item.UnitCost.ToString("N2")</td>
+                                <td style="text-align:center;"><span class="inv-avail-badge badge-active">@item.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rip-modal-footer">
+                <button class="fbtn fbtn-cancel" @onclick="ClosePropertyPicker">Cancel</button>
+                <button class="fbtn fbtn-submit" @onclick="AddSelectedItems"
+                        disabled="@(!assignedItems.Any(i => i.IsSelected))">
+                    Add Selected (@assignedItems.Count(i => i.IsSelected))
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+
+    [Parameter] public string? DocumentId { get; set; }
+
+    private string currentView = "list";
+
+    private List<PropertyTransferRecord> allRecords = new();
+    private List<PropertyTransferRecord> displayedRecords = new();
+
+    private string _search = "";
+    private string searchTerm
+    {
+        get => _search;
+        set { _search = value; ApplyFilters(); }
+    }
+
+    private bool showViewModal = false;
+    private bool pdfGenerating = false;
+    private PropertyTransferRecord? selectedRecord = null;
+
+    private PropertyTransferFormData formData = new();
+    private Dictionary<string, string> errors = new();
+    private PersonnelLookupItem? fromPerson = null;
+    private PersonnelLookupItem? toPerson = null;
+
+    private bool showPersonnelPicker = false;
+    private string pickerTarget = "from";
+    private string personnelSearch = "";
+    private List<PersonnelLookupItem> allPersonnel = new();
+
+    private bool showPropertyPicker = false;
+    private string propertySearch = "";
+    private List<PropertyPickerItem> assignedItems = new();
+
+    private IEnumerable<PersonnelLookupItem> FilteredPersonnel =>
+        allPersonnel.Where(p => string.IsNullOrEmpty(personnelSearch) ||
+            p.FullName.Contains(personnelSearch, StringComparison.OrdinalIgnoreCase) ||
+            p.EmployeeId.Contains(personnelSearch, StringComparison.OrdinalIgnoreCase) ||
+            p.Office.Contains(personnelSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<PropertyPickerItem> FilteredAssignedItems =>
+        assignedItems.Where(i => string.IsNullOrEmpty(propertySearch) ||
+            i.ItemName.Contains(propertySearch, StringComparison.OrdinalIgnoreCase) ||
+            i.PropertyNumber.Contains(propertySearch, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly List<string> OfficeList = new()
+    {
+        "Accounting Division", "Budget Division", "Cash Division",
+        "Human Resource Management Division (HRMD)",
+        "Curriculum Implementation Division (CID)",
+        "School Governance and Operations Division (SGOD)",
+        "Planning and Research Division", "ICT Unit",
+        "Supply and Property Management Unit", "General Services Unit",
+        "Records Division", "Legal Unit", "Public Affairs Unit"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        allPersonnel = await TransferService.GetAllPersonnelAsync();
+        allRecords = await TransferService.GetAllTransfersAsync();
+        ApplyFilters();
+
+        if (!string.IsNullOrEmpty(DocumentId))
+        {
+            await InitFormAsync(DocumentId);
+            currentView = "form";
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        displayedRecords = allRecords
+            .Where(r =>
+                string.IsNullOrEmpty(searchTerm) ||
+                r.TransferNumber.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                r.EmployeeName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                r.FromOffice.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                r.ToOffice.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+            )
+            .OrderByDescending(r => r.DateCreated)
+            .ToList();
+    }
+
+    private void OpenViewModal(PropertyTransferRecord r) { selectedRecord = r; showViewModal = true; }
+    private void CloseViewModal() { showViewModal = false; selectedRecord = null; }
+
+    private async Task ViewModalGeneratePdf(PropertyTransferRecord record)
+    {
+        pdfGenerating = true;
+        try
+        {
+            var pdfData = new PropertyTransferPdfData
+            {
+                TransferNumber = record.TransferNumber,
+                Reason = record.Reason,
+                Remarks = record.Remarks,
+                Date = record.DateCreated,
+                EffectiveDate = record.EffectiveDate,
+                FromName = record.EmployeeName,
+                FromPosition = record.Position,
+                FromOffice = record.FromOffice,
+                ToOffice = record.ToOffice,
+                ApprovedBy = record.ApprovedBy,
+                Items = record.Items
+            };
+
+            var bytes = await TransferService.GeneratePdfAsync(pdfData);
+            var base64 = Convert.ToBase64String(bytes);
+            var fileName = $"PropertyTransfer_{record.TransferNumber}.pdf";
+            await JS.InvokeVoidAsync("downloadPdfFromBase64", base64, fileName);
+        }
+        finally
+        {
+            pdfGenerating = false;
+        }
+    }
+
+    private async Task GoToForm(string transferNumber)
+    {
+        await InitFormAsync(transferNumber);
+        currentView = "form";
+    }
+
+    private async Task InitFormAsync(string? transferNumber)
+    {
+        formData = new PropertyTransferFormData();
+        errors = new Dictionary<string, string>();
+        fromPerson = null;
+        toPerson = null;
+        assignedItems = new();
+
+        if (!string.IsNullOrEmpty(transferNumber))
+        {
+            var existing = await TransferService.LoadTransferAsync(transferNumber);
+            if (existing != null)
+            {
+                formData = existing;
+                fromPerson = allPersonnel.FirstOrDefault(p => p.Id == formData.FromPersonnelId);
+                toPerson = allPersonnel.FirstOrDefault(p => p.Id == formData.ToPersonnelId);
+            }
+        }
+        else
+        {
+            formData.TransferNumber = await TransferService.GenerateTransferNumberAsync();
+            formData.EffectiveDate = DateTime.Now;
+            formData.DateReceived = DateTime.Now;
+        }
+    }
+
+    private void BackToList() => currentView = "list";
+
+    private void OpenPersonnelPicker(string target)
+    {
+        pickerTarget = target;
+        personnelSearch = "";
+        showPersonnelPicker = true;
+    }
+    private void ClosePersonnelPicker() => showPersonnelPicker = false;
+
+    private void SelectPersonnel(PersonnelLookupItem p)
+    {
+        if (pickerTarget == "from")
+        {
+            fromPerson = p;
+            formData.FromPersonnelId = p.Id;
+            formData.FromPersonnelName = p.FullName;
+            formData.FromPosition = p.Position;
+            formData.FromOffice = p.Office;
+            formData.Items.Clear();
+            assignedItems.Clear();
+            errors.Remove("From");
+        }
+        else
+        {
+            toPerson = p;
+            formData.ToPersonnelId = p.Id;
+            formData.ToPersonnelName = p.FullName;
+            formData.ToPosition = p.Position;
+            formData.ToOffice = p.Office;
+            errors.Remove("To");
+        }
+        ClosePersonnelPicker();
+    }
+
+    private async Task OpenPropertyPicker()
+    {
+        if (fromPerson == null) return;
+        propertySearch = "";
+        assignedItems = await TransferService.GetItemsByPersonnelAsync(fromPerson.Id);
+        foreach (var a in assignedItems)
+            a.IsSelected = formData.Items.Any(t => t.ItemId == a.ItemId);
+        showPropertyPicker = true;
+    }
+    private void ClosePropertyPicker() => showPropertyPicker = false;
+
+    private void ToggleSelectAll(bool val)
+    {
+        foreach (var i in FilteredAssignedItems) i.IsSelected = val;
+    }
+
+    private void AddSelectedItems()
+    {
+        foreach (var inv in assignedItems.Where(i => i.IsSelected))
+        {
+            if (formData.Items.Any(t => t.ItemId == inv.ItemId)) continue;
+            formData.Items.Add(new PropertyTransferItem
+            {
+                ItemId = inv.ItemId,
+                PropertyNumber = inv.PropertyNumber,
+                SerialNumber = inv.SerialNumber,
+                ItemName = inv.ItemName,
+                Description = inv.Description,
+                Unit = inv.Unit,
+                Quantity = 1,
+                UnitCost = inv.UnitCost,
+                DocumentType = inv.Classification,
+                Condition = "Good",
+            });
+        }
+        errors.Remove("Items");
+        ClosePropertyPicker();
+    }
+
+    private void RemoveItem(PropertyTransferItem item) => formData.Items.Remove(item);
+
+    private bool Validate()
+    {
+        errors.Clear();
+        if (fromPerson == null) errors["From"] = "Please select the current custodian.";
+        if (toPerson == null) errors["To"] = "Please select the new custodian.";
+        if (string.IsNullOrWhiteSpace(formData.Reason)) errors["Reason"] = "Reason is required.";
+        if (string.IsNullOrWhiteSpace(formData.ApprovedBy)) errors["ApprovedBy"] = "Approved By name is required.";
+        if (!formData.Items.Any()) errors["Items"] = "At least one property item must be selected.";
+        return errors.Count == 0;
+    }
+
+    private string GetStatusClass() => formData.Status.ToLower() switch
+    {
+        "submitted" => "submitted",
+        "approved" => "approved",
+        "rejected" => "rejected",
+        _ => ""
+    };
+
+    private async Task SaveAsDraftAsync()
+    {
+        await TransferService.SaveDraftAsync(formData);
+        allRecords = await TransferService.GetAllTransfersAsync();
+        ApplyFilters();
+        currentView = "list";
+    }
+
+    private async Task SubmitTransferAsync()
+    {
+        if (!Validate()) return;
+        formData.Status = "Submitted";
+        formData.Date = DateTime.Now;
+        await TransferService.SubmitTransferAsync(formData);
+        allRecords = await TransferService.GetAllTransfersAsync();
+        ApplyFilters();
+        currentView = "list";
+    }
+
+    private async Task GeneratePdf()
+    {
+        if (!Validate()) return;
+        pdfGenerating = true;
+        try
+        {
+            var pdfData = new PropertyTransferPdfData
+            {
+                TransferNumber = formData.TransferNumber,
+                Reason = formData.Reason,
+                Remarks = formData.Remarks,
+                Date = formData.Date,
+                EffectiveDate = formData.EffectiveDate,
+                FromName = formData.FromPersonnelName,
+                FromPosition = formData.FromPosition,
+                FromOffice = formData.FromOffice,
+                ToName = formData.ToPersonnelName,
+                ToPosition = formData.ToPosition,
+                ToOffice = formData.ToOffice,
+                ApprovedBy = formData.ApprovedBy,
+                ApprovedByDesignation = formData.ApprovedByDesignation,
+                ApprovedByOffice = formData.ApprovedByOffice,
+                Items = formData.Items
+            };
+
+            var bytes = await TransferService.GeneratePdfAsync(pdfData);
+            var base64 = Convert.ToBase64String(bytes);
+            var fileName = $"PropertyTransfer_{formData.TransferNumber}.pdf";
+            await JS.InvokeVoidAsync("downloadPdfFromBase64", base64, fileName);
+        }
+        finally
+        {
+            pdfGenerating = false;
+        }
+    }
+
+    private static string DocTypeBadge(string t) => t switch
+    {
+        "ICS" => "bg-blue-100 text-blue-800",
+        "PAR" => "bg-purple-100 text-purple-800",
+        _ => "bg-gray-100 text-gray-600"
+    };
+
+    private static string ConditionBadge(string c) => c switch
+    {
+        "Good" => "bg-green-100 text-green-700",
+        "Fair" => "bg-yellow-100 text-yellow-700",
+        "Poor" => "bg-red-100 text-red-700",
+        "For Disposal" => "bg-gray-100 text-gray-600",
+        _ => "bg-gray-100 text-gray-600"
+    };
+}

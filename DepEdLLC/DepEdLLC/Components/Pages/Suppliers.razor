@@ -1,0 +1,442 @@
+@page "/procurement/suppliers"
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@inject SupplierService SupplierService
+
+<PageTitle>Suppliers - DepEd Lapu-Lapu Division</PageTitle>
+
+<div class="p-6 bg-gray-100 min-h-screen">
+
+    <!-- Header -->
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+
+        <div class="flex flex-col">
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">Suppliers</h1>
+            <p class="text-xs text-gray-500">
+                Manage the list of suppliers for procurement transactions.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+
+            <input type="text"
+                   placeholder="Search suppliers..."
+                   class="border border-gray-300 rounded-lg px-4 py-2 text-xs focus:ring-2 focus:ring-[#052767] focus:outline-none"
+                   @bind="searchTerm"
+                   @bind:event="oninput" />
+
+            <button class="bg-[#052767] hover:bg-[#041e52] text-white px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2"
+                    @onclick="OpenCreateModal">
+                <span class="bi bi-plus-lg"></span>
+                Add Supplier
+            </button>
+
+        </div>
+
+    </div>
+
+
+    @if (isLoading)
+    {
+        <div class="flex flex-col items-center justify-center py-16">
+            <div class="animate-spin h-12 w-12 border-b-2 border-[#052767] rounded-full"></div>
+            <p class="mt-4 text-gray-500">Loading suppliers...</p>
+        </div>
+    }
+    else if (suppliers.Count == 0)
+    {
+        <div class="bg-white rounded-xl shadow-sm border p-6">
+            <h4 class="text-lg font-semibold text-gray-700">No Suppliers Found</h4>
+            <p class="text-gray-500 text-xs mt-1">
+                There are currently no suppliers in the system.
+            </p>
+        </div>
+    }
+    else
+    {
+
+        <!-- Table -->
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+
+            <table class="w-full text-xs">
+
+                <thead>
+                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] text-white">
+                        <th class="px-4 py-3">Name</th>
+                        <th class="px-4 py-3">Address</th>
+                        <th class="px-4 py-3">Email</th>
+                        <th class="px-4 py-3 text-center">Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y">
+
+                    @foreach (var supplier in PaginatedSuppliers)
+                    {
+                        <tr class="hover:bg-gray-100 transition cursor-pointer"
+                            @onclick="() => ViewDetails(supplier.Id)">
+
+                            <td class="px-4 py-3">
+                                <div class="font-semibold">@supplier.name</div>
+                                <div class="text-xs text-gray-500">
+                                    @supplier.contactNumber
+                                </div>
+                            </td>
+
+                            <td class="px-4 py-3">
+                                @supplier.address
+                            </td>
+
+                            <td class="px-4 py-3">
+                                @supplier.emailAddress
+                            </td>
+
+                            <td class="px-4 py-3 text-center flex justify-center gap-2">
+
+                                <button class="px-2 py-1 bg-blue-500 text-white rounded text-[10px] font-medium hover:bg-blue-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow"
+                                        @onclick="() => EditSupplier(supplier.Id)"
+                                        @onclick:stopPropagation="true">
+                                    View
+                                </button>
+
+                                <button class="px-2 py-1 bg-red-500 text-white rounded text-[10px] font-medium hover:bg-red-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow"
+                                        @onclick="() => DeleteSupplier(supplier.Id)"
+                                        @onclick:stopPropagation="true">
+                                    Delete
+                                </button>
+
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <!-- Pagination -->
+        @if (TotalPages > 1)
+        {
+
+            <div class="flex items-center justify-between mt-5 bg-white p-3 rounded-xl border shadow-sm">
+
+                <div class="text-xs text-gray-500">
+                    Page @currentPage of @TotalPages
+                </div>
+
+                <div class="flex gap-2">
+
+                    <button class="px-3 py-1 border rounded-md hover:bg-gray-100 disabled:opacity-40"
+                            @onclick="PreviousPage"
+                            disabled="@(currentPage == 1)">
+                        Previous
+                    </button>
+
+                    <button class="px-3 py-1 border rounded-md hover:bg-gray-100 disabled:opacity-40"
+                            @onclick="NextPage"
+                            disabled="@(currentPage == TotalPages)">
+                        Next
+                    </button>
+
+                </div>
+
+            </div>
+
+        }
+
+    }
+
+</div>
+
+
+
+@if (showCreateModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm"
+         @onclick="CloseCreateModal">
+
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
+             @onclick:stopPropagation>
+
+            <!-- Header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0 text-white">
+                <h2 class="text-lg font-semibold">
+                    @(editingSupplier != null ? "Edit Supplier" : "Add Supplier")
+                </h2>
+
+                <button class="text-xl hover:text-gray-700"
+                        @onclick="CloseCreateModal">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1">
+
+                <div class="flex gap-3">
+
+                    <div class="w-full">
+                        <label class="font-semibold">Name</label>
+                        <input type="text" class="w-full border rounded-md px-3 py-2"
+                               @bind="editingSupplier.name"
+                               placeholder="Enter name" />
+                    </div>
+
+                    <div class="w-full">
+                        <label class="font-semibold">TIN</label>
+                        <input type="text" class="w-full border rounded-md px-3 py-2"
+                               @bind="editingSupplier.tinNumber"
+                               placeholder="Enter tin" />
+                    </div>
+
+                </div>
+
+                <div class="flex gap-3">
+
+                    <div class="w-full">
+                        <label class="font-semibold">Email</label>
+                        <input type="email" class="w-full border rounded-md px-3 py-2"
+                               @bind="editingSupplier.emailAddress"
+                               placeholder="Enter email" />
+                    </div>
+
+                    <div class="w-full">
+                        <label class="font-semibold">Contact</label>
+                        <input type="text" class="w-full border rounded-md px-3 py-2"
+                               @bind="editingSupplier.contactNumber"
+                               placeholder="Enter contact" />
+                    </div>
+
+                </div>
+
+                <div>
+                    <label class="font-semibold">Address</label>
+                    <input type="text" class="w-full border rounded-md px-3 py-2"
+                           @bind="editingSupplier.address"
+                           placeholder="Enter address" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(validationMessage))
+                {
+                    <div class="bg-red-100 text-red-700 p-2 rounded text-xs">
+                        @validationMessage
+                    </div>
+                }
+
+            </div>
+
+            <!-- Footer -->
+            <div class="flex justify-end gap-3 border-t px-5 py-4 bg-gray-50">
+
+                <button class="px-4 py-2 border rounded-md hover:bg-gray-100"
+                        @onclick="CloseCreateModal">
+                    Cancel
+                </button>
+
+                <button class="px-4 py-2 bg-[#052767] text-white rounded-md hover:bg-[#041e52]"
+                        @onclick="SaveSupplier">
+                    Save Supplier
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+
+
+@if (viewingSupplier != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm"
+         @onclick="CloseModal">
+
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
+             @onclick:stopPropagation>
+
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0 text-white">
+                <h2 class="text-lg font-semibold">Supplier Details</h2>
+
+                <button class="text-xl hover:text-gray-700"
+                        @onclick="CloseModal">
+                    ✕
+                </button>
+            </div>
+
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1">
+
+                <div class="flex gap-3">
+                    <div class="w-full">
+                        <p class="font-semibold">Name</p>
+                        <p class="border rounded-md px-3 py-2">@viewingSupplier.name</p>
+                    </div>
+
+                    <div class="w-full">
+                        <p class="font-semibold">TIN</p>
+                        <p class="border rounded-md px-3 py-2">@viewingSupplier.tinNumber</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <div class="w-full">
+                        <p class="font-semibold">Email</p>
+                        <p class="border rounded-md px-3 py-2">@viewingSupplier.emailAddress</p>
+                    </div>
+
+                    <div class="w-full">
+                        <p class="font-semibold">Contact</p>
+                        <p class="border rounded-md px-3 py-2">@viewingSupplier.contactNumber</p>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="font-semibold">Address</p>
+                    <p class="border rounded-md px-3 py-2">@viewingSupplier.address</p>
+                </div>
+
+            </div>
+
+            <div class="border-t px-6 py-4 flex justify-end bg-gray-50">
+
+                <button class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700"
+                        @onclick="CloseModal">
+                    Close
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+
+
+@code {
+
+    private List<Supplier> suppliers = new();
+
+    private Supplier? viewingSupplier;
+    private Supplier? editingSupplier;
+
+    private bool isLoading = true;
+    private bool showCreateModal = false;
+
+    private string searchTerm = "";
+
+    private int currentPage = 1;
+    private int itemsPerPage = 5;
+
+    private string validationMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSuppliers();
+    }
+
+    private async Task LoadSuppliers()
+    {
+        isLoading = true;
+        suppliers = await SupplierService.GetAllSuppliersAsync();
+        isLoading = false;
+    }
+
+    private List<Supplier> FilteredSuppliers
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(searchTerm))
+                return suppliers;
+
+            return suppliers
+                .Where(s =>
+                    s.name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                    s.address.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private List<Supplier> PaginatedSuppliers =>
+    FilteredSuppliers
+    .Skip((currentPage - 1) * itemsPerPage)
+    .Take(itemsPerPage)
+    .ToList();
+
+    private int TotalPages =>
+    (int)Math.Ceiling(FilteredSuppliers.Count / (double)itemsPerPage);
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+            currentPage++;
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+            currentPage--;
+    }
+
+    private async Task ViewDetails(int id)
+    {
+        viewingSupplier = await SupplierService.GetSupplierByIdAsync(id);
+    }
+
+    private void CloseModal()
+    {
+        viewingSupplier = null;
+    }
+
+    private void OpenCreateModal()
+    {
+        editingSupplier = new Supplier();
+        showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        showCreateModal = false;
+        editingSupplier = null;
+    }
+
+    private async Task SaveSupplier()
+    {
+        if (editingSupplier.Id == 0)
+            await SupplierService.AddSupplierAsync(editingSupplier);
+        else
+            await SupplierService.UpdateSupplierAsync(editingSupplier);
+
+        await LoadSuppliers();
+        CloseCreateModal();
+    }
+
+    private async Task EditSupplier(int id)
+    {
+        var supplier = await SupplierService.GetSupplierByIdAsync(id);
+
+        if (supplier != null)
+        {
+            editingSupplier = supplier;
+
+            // Populate form fields
+            editingSupplier.name = supplier.name;
+            editingSupplier.tinNumber = supplier.tinNumber;
+            editingSupplier.emailAddress = supplier.emailAddress;
+            editingSupplier.contactNumber = supplier.contactNumber;
+            editingSupplier.address = supplier.address;
+
+            showCreateModal = true;
+        }
+    }
+
+    private async Task DeleteSupplier(int id)
+    {
+        await SupplierService.DeleteSupplierAsync(id);
+        await LoadSuppliers();
+    }
+
+}

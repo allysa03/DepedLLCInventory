@@ -1,0 +1,594 @@
+@page "/register"
+@inject DepEdLLC.Services.RoleServices UsersService     
+@inject DepEdLLC.Services.UserService UserService
+@layout LoginLayout
+@inject NavigationManager Navigation
+@using DepEdLLC
+@using DepEdLLC.Models
+@using System.Security.Cryptography
+@using System.Text
+
+<style>
+    /* New account label */
+    .new-account-label {
+        font-size: 0.6rem;
+        letter-spacing: 1.2px;
+        color: #9ca3af;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin: 0 0 0.6rem;
+        text-align: center;
+    }
+
+    /* Title */
+    .register-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: rgb(5, 39, 103);
+        margin: 0 0 0.3rem;
+        text-align: center;
+    }
+
+    /* Subtitle */
+    .register-subtitle {
+        color: #9ca3af;
+        font-size: 0.75rem;
+        margin: 0 0 1rem;
+        text-align: center;
+    }
+
+    /* Form group */
+    .form-group {
+        margin-bottom: 1rem;
+    }
+
+    /* Input label */
+    .input-label {
+        font-size: 0.65rem;
+        letter-spacing: 0.6px;
+        color: #2c3e50;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 0.4rem;
+        display: block;
+    }
+
+    /* Two column layout for first/last name */
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    /* Input icon wrapper */
+    .input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-icon {
+        position: absolute;
+        left: 0.75rem;
+        color: rgb(5, 39, 103);
+        z-index: 1;
+        width: 1rem;
+        height: 1rem;
+    }
+
+    /* Password toggle button */
+    .password-toggle {
+        position: absolute;
+        right: 0.75rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: rgb(5, 39, 103);
+        padding: 0;
+        z-index: 2;
+        transition: all 0.2s ease;
+        width: 1rem;
+        height: 1rem;
+    }
+
+        .password-toggle:hover:not(:disabled) {
+            opacity: 0.7;
+        }
+
+        .password-toggle:disabled {
+            cursor: not-allowed;
+        }
+
+    /* Input field */
+    .form-group input,
+    .form-group select {
+        width: 100%;
+        padding: 0.65rem 2.25rem;
+        border: 2px solid #e5e7eb;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+        background: white;
+        color: #2c3e50;
+    }
+
+    .form-group select {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23052767' d='M0 0l6 8 6-8H0z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        padding-right: 2.5rem;
+    }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: rgb(5, 39, 103);
+            box-shadow: 0 0 0 3px rgba(5, 39, 103, 0.08);
+        }
+
+    .form-group input::placeholder {
+        color: #d1d5db;
+    }
+
+    .form-group input:disabled,
+    .form-group select:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .form-group select option {
+        color: #2c3e50;
+    }
+
+    /* Helper text */
+    .helper-text {
+        font-size: 0.7rem;
+        color: #9ca3af;
+        margin-top: 0.3rem;
+    }
+
+    /* Checkbox */
+    .checkbox-group {
+        margin: 1rem 0;
+        padding: 0.75rem 0;
+    }
+
+    .checkbox-wrapper {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+        .checkbox-wrapper input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin-top: 2px;
+            cursor: pointer;
+            accent-color: rgb(5, 39, 103);
+            flex-shrink: 0;
+        }
+
+            .checkbox-wrapper input[type="checkbox"]:disabled {
+                cursor: not-allowed;
+            }
+
+    .checkbox-label {
+        font-size: 0.75rem;
+        color: #6b7280;
+        line-height: 1.4;
+    }
+
+        .checkbox-label a {
+            color: rgb(5, 39, 103);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+            .checkbox-label a:hover {
+                text-decoration: underline;
+            }
+
+    /* Error alert */
+    .alert {
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        padding: 0.7rem 0.75rem;
+        border-radius: 6px;
+        margin-bottom: 1rem;
+        font-size: 0.75rem;
+        border-left: 4px solid #dc2626;
+    }
+
+    /* Success alert */
+    .alert-success {
+        background: #dcfce7;
+        border: 1px solid #bbf7d0;
+        color: #166534;
+        border-left: 4px solid #22c55e;
+    }
+
+    /* Create account button */
+    .register-btn {
+        width: 100%;
+        padding: 0.75rem;
+        background: rgb(5, 39, 103);
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        letter-spacing: 0.5px;
+        margin-top: 0.75rem;
+    }
+
+        .register-btn:hover:not(:disabled) {
+            background: rgb(3, 30, 80);
+            box-shadow: 0 4px 12px rgba(5, 39, 103, 0.25);
+        }
+
+        .register-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    /* Divider */
+    .divider {
+        text-align: center;
+        margin: 1rem 0;
+        color: #d1d5db;
+        font-size: 0.7rem;
+    }
+
+    /* Sign in link */
+    .signin-section {
+        text-align: center;
+        color: #6b7280;
+        font-size: 0.75rem;
+    }
+
+    .signin-link {
+        color: rgb(5, 39, 103);
+        text-decoration: none;
+        font-weight: 700;
+        transition: all 0.2s ease;
+    }
+
+        .signin-link:hover {
+            color: rgb(3, 30, 80);
+            text-decoration: underline;
+        }
+
+    /* Loading spinner */
+    .spinner {
+        display: inline-block;
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 50%;
+        border-top-color: white;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive */
+    @@media (max-width: 576px) {
+        .form-row {
+            grid-template-columns: 1fr;
+        }
+
+        .register-title {
+            font-size: 1.3rem;
+        }
+
+        .register-subtitle {
+            font-size: 0.7rem;
+        }
+    }
+</style>
+
+<!-- New account label -->
+<div class="new-account-label">New Account Registration</div>
+
+<!-- Title -->
+<h1 class="register-title">Create Account</h1>
+<p class="register-subtitle">Fill in the details below to register your account</p>
+
+<!-- Error message -->
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert">@errorMessage</div>
+}
+
+<!-- Success message -->
+@if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+<!-- Form -->
+<form @onsubmit="HandleRegister">
+
+    <!-- Email Address -->
+    <div class="form-group">
+        <label class="input-label">Email Address</label>
+        <div class="input-wrapper">
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <input type="email"
+                   placeholder="yourname@deped.gov.ph"
+                   @bind="email"
+                   disabled="@isLoading"
+                   required />
+        </div>
+    </div>
+
+    <!-- Account Type / Role -->
+    <div class="form-group">
+        <label class="input-label">Account Type / Role</label>
+        <div class="input-wrapper">
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            <select @bind="selectedRoleId" required>
+                <option value="">Select your role</option>
+                @foreach (var role in roles)
+                {
+                    <option value="@role.Id">@role.RoleType</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <!-- Password -->
+    <div class="form-group">
+        <label class="input-label">Password</label>
+        <div class="input-wrapper">
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <input @ref="passwordInput"
+                   type="@passwordInputType"
+                   placeholder="create a password"
+                   @bind="password"
+                   disabled="@isLoading"
+                   required />
+            <button type="button" class="password-toggle" @onclick="TogglePasswordVisibility" disabled="@isLoading">
+                @if (showPassword)
+                {
+                    <!-- Eye Slash (Hide) -->
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                }
+                else
+                {
+                    <!-- Eye (Show) -->
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                }
+            </button>
+        </div>
+        <div class="helper-text">Use 8 or more characters with a mix of letters, numbers and symbols</div>
+    </div>
+
+    <!-- Confirm Password -->
+    <div class="form-group">
+        <label class="input-label">Confirm Password</label>
+        <div class="input-wrapper">
+            <svg class="input-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <input @ref="confirmPasswordInput"
+                   type="@confirmPasswordInputType"
+                   placeholder="repeat your password"
+                   @bind="confirmPassword"
+                   disabled="@isLoading"
+                   required />
+            <button type="button" class="password-toggle" @onclick="ToggleConfirmPasswordVisibility" disabled="@isLoading">
+                @if (showConfirmPassword)
+                {
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                }
+                else
+                {
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                }
+            </button>
+        </div>
+    </div>
+
+    <!-- Terms and Conditions -->
+    <div class="checkbox-group">
+        <div class="checkbox-wrapper">
+            <input type="checkbox" id="terms" @bind="agreeToTerms" disabled="@isLoading" />
+            <label for="terms" class="checkbox-label">
+                I agree to the <a href="#terms" target="_blank">Terms of Use</a> and <a href="#privacy" target="_blank">Privacy Policy</a> of the DepEd ICT Equipment Inventory System
+            </label>
+        </div>
+    </div>
+
+    <!-- Create Account button -->
+    <button type="submit" class="register-btn" disabled="@(!IsFormValid || isLoading)">
+        @if (isLoading)
+        {
+            <span style="display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                <span class="spinner"></span>
+                CREATING ACCOUNT...
+            </span>
+        }
+        else
+        {
+            <span>CREATE ACCOUNT</span>
+        }
+    </button>
+</form>
+
+<!-- Divider -->
+<div class="divider">or</div>
+
+<!-- Sign in link -->
+<div class="signin-section">
+    Already have an account? <a href="login" class="signin-link">Sign in</a>
+</div>
+
+@code {
+    // Form inputs
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    private int? selectedRoleId = null;
+    private bool agreeToTerms = false;
+
+    // Password visibility
+    private bool showPassword = false;
+    private bool showConfirmPassword = false;
+    private string passwordInputType = "password";
+    private string confirmPasswordInputType = "password";
+    private ElementReference passwordInput;
+    private ElementReference confirmPasswordInput;
+
+    // UI state
+    private string errorMessage = "";
+    private string successMessage = "";
+    private bool isLoading = false;
+    private List<UsersRole> roles = new();
+
+    // Computed property to check if form is valid
+    private bool IsFormValid =>
+    !string.IsNullOrWhiteSpace(email) &&
+    email.Contains("@") &&
+    selectedRoleId.HasValue &&
+    !string.IsNullOrWhiteSpace(password) &&
+    password.Length >= 8 &&
+    !string.IsNullOrWhiteSpace(confirmPassword) &&
+    password == confirmPassword &&
+    agreeToTerms;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            roles = await UsersService.GetAllRolesAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load roles: " + ex.Message;
+        }
+    }
+
+    private string ComputeMd5(string input)
+    {
+        using var md5 = MD5.Create();
+        var bytes = Encoding.UTF8.GetBytes(input);
+        var hash = md5.ComputeHash(bytes);
+
+        var sb = new StringBuilder();
+        foreach (var b in hash)
+            sb.Append(b.ToString("x2"));
+
+        return sb.ToString();
+    }
+
+    /// <summary>Toggle password visibility</summary>
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+        passwordInputType = showPassword ? "text" : "password";
+    }
+
+    /// <summary>Toggle confirm password visibility</summary>
+    private void ToggleConfirmPasswordVisibility()
+    {
+        showConfirmPassword = !showConfirmPassword;
+        confirmPasswordInputType = showConfirmPassword ? "text" : "password";
+    }
+
+    /// <summary>Handles registration form submission</summary>
+    private async Task HandleRegister()
+    {
+        errorMessage = "";
+        successMessage = "";
+
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+        {
+            errorMessage = "Please enter a valid email";
+            return;
+        }
+
+        if (selectedRoleId == null)
+        {
+            errorMessage = "Please select an account type";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+        {
+            errorMessage = "Password must be at least 8 characters";
+            return;
+        }
+
+        if (password != confirmPassword)
+        {
+            errorMessage = "Passwords do not match";
+            return;
+        }
+
+        if (!agreeToTerms)
+        {
+            errorMessage = "You must agree to the Terms and Privacy Policy";
+            return;
+        }
+
+        isLoading = true;
+
+        try
+        {
+            var newUser = new User
+            {
+                EmailAddress = email,
+                Password = ComputeMd5(password), // MD5 HASH HERE
+                RoleId = selectedRoleId.Value,
+                TermAndCon = agreeToTerms
+            };
+
+            var success = await UserService.RegisterUserAsync(newUser);
+
+            if (!success)
+            {
+                errorMessage = "Email already exists or Email is not recognized!";
+                return;
+            }
+
+            successMessage = "Account created successfully!";
+            await Task.Delay(1500);
+            Navigation.NavigateTo("login");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Registration failed: " + ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

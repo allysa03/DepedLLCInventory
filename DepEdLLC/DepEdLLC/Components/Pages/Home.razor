@@ -1,0 +1,700 @@
+﻿@page "/"
+@using DepEdLLC
+@using Microsoft.EntityFrameworkCore
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@inject NavigationManager Navigation
+@inject PersonnelServices PersonnelService
+@inject NotificationService NotificationService
+
+<PageTitle>Home - DepEd Lapu-Lapu Division</PageTitle>
+
+<div class="p-3 md:p-4 w-full bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+
+    <!-- Welcome Header with Notification -->
+    <div class="flex items-center justify-between mb-4">
+
+        <p class="text-gray-600 text-sm">
+            Welcome back! Here's what's happening with your division today.
+        </p>
+
+        <div class="flex items-center gap-3">
+
+            <!-- Time Period Filter Dropdown -->
+            <div class="relative">
+                <button @onclick="ToggleFilterDropdown"
+                        class="flex items-center gap-2 px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 hover:border-blue-500 transition-all text-sm font-medium shadow-sm">
+                    <span class="bi bi-funnel text-sm"></span>
+                    <span>@selectedPeriod</span>
+                    <span class="bi bi-chevron-down text-xs"></span>
+                </button>
+
+                @if (showFilterDropdown)
+                {
+                    <div class="absolute right-0 mt-2 w-44 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+                        <div class="p-1">
+                            <button @onclick="SelectThisMonth"
+                                    class="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-blue-50 hover:text-blue-600 transition-colors @(selectedPeriod == "This Month" ? "bg-blue-50 text-blue-600 font-semibold" : "text-gray-700")">
+                                <span class="bi bi-calendar-month mr-2"></span>
+                                This Month
+                            </button>
+
+                            <button @onclick="SelectQuarter"
+                                    class="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-blue-50 hover:text-blue-600 transition-colors @(selectedPeriod == "Quarter" ? "bg-blue-50 text-blue-600 font-semibold" : "text-gray-700")">
+                                <span class="bi bi-calendar3 mr-2"></span>
+                                Quarter
+                            </button>
+
+                            <button @onclick="SelectAnnual"
+                                    class="w-full text-left px-3 py-2 text-sm rounded-md hover:bg-blue-50 hover:text-blue-600 transition-colors @(selectedPeriod == "Annual" ? "bg-blue-50 text-blue-600 font-semibold" : "text-gray-700")">
+                                <span class="bi bi-calendar-year mr-2"></span>
+                                Annual
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Notification Button -->
+            <div class="relative">
+                <button @onclick="ToggleNotifications"
+                        class="relative p-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 shadow-sm">
+                    <span class="bi bi-bell text-gray-600"></span>
+
+                    @if (recentActivities.Any(a => !a.IsRead))
+                    {
+                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                            @recentActivities.Count(a => !a.IsRead)
+                        </span>
+                    }
+                </button>
+
+                @if (showNotifications)
+                {
+                    <div class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl border border-gray-200 z-50 max-h-96 overflow-y-auto">
+                        <div class="p-3 border-b border-gray-200 flex items-center justify-between">
+                            <h4 class="font-bold text-gray-800 text-sm">Recent Activity</h4>
+                            <button @onclick="ToggleNotifications" class="text-gray-400 hover:text-gray-600">
+                                <span class="bi bi-x-lg text-sm"></span>
+                            </button>
+                        </div>
+
+                        <div class="divide-y divide-gray-100">
+                            @foreach (var activity in recentActivities)
+                            {
+                                <div class="p-3 hover:bg-gray-50 transition-colors cursor-pointer"
+                                     @onclick="() => MarkAsRead(activity)">
+                                    <div class="flex items-start gap-3">
+                                        <div class="w-8 h-8 rounded-full @GetActivityIconClass(activity.Type) flex items-center justify-center flex-shrink-0">
+                                            <span class="bi bi-@activity.Icon text-white text-xs"></span>
+                                        </div>
+
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-semibold text-gray-800 text-xs">@activity.Title</p>
+                                            <p class="text-xs text-gray-500 mt-0.5">
+                                                @activity.CreatedAt.ToLocalTime().ToString("g")
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="p-2 border-t border-gray-200">
+                            <button class="w-full text-center text-xs text-blue-600 hover:text-blue-700 font-semibold py-1">
+                                View All
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+
+        <!-- Summary Cards Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <!-- Total Personnel Card -->
+            <div class="bg-white rounded-lg p-3 shadow hover:shadow-md transition-all duration-300 border-l-4 border-blue-500">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <p class="text-gray-500 text-xs font-medium mb-0.5">Total Personnel</p>
+                        <h3 class="text-xl font-bold text-gray-800">@totalPersonnel</h3>
+                        <p class="text-[10px] text-green-600 mt-1 font-semibold">↑ @personnelVariance.ToString("P1") from last month</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow">
+                        <span class="bi bi-people-fill text-white text-lg"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Equipment Card -->
+            <div class="bg-white rounded-lg p-3 shadow hover:shadow-md transition-all duration-300 border-l-4 border-green-500">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <p class="text-gray-500 text-xs font-medium mb-0.5">Total Equipment</p>
+                        <h3 class="text-xl font-bold text-gray-800">@totalEquipment</h3>
+                        <p class="text-[10px] text-green-600 mt-1 font-semibold">↑ 12% from last month</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center shadow">
+                        <span class="bi bi-box-seam text-white text-lg"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Budget Card -->
+            <div class="bg-white rounded-lg p-3 shadow hover:shadow-md transition-all duration-300 border-l-4 border-orange-500">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <p class="text-gray-500 text-xs font-medium mb-0.5">Total Budget</p>
+                        <h3 class="text-xl font-bold text-gray-800">₱@totalBudget.ToString("N0")</h3>
+                        <p class="text-[10px] text-gray-500 mt-1 font-semibold">Fiscal Year 2026</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow">
+                        <span class="bi bi-cash-stack text-white text-lg"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Average Rating Card -->
+            <div class="bg-white rounded-lg p-3 shadow hover:shadow-md transition-all duration-300 border-l-4 border-purple-500">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <p class="text-gray-500 text-xs font-medium mb-0.5">Average Rating</p>
+                        <h3 class="text-xl font-bold text-gray-800">@averageRating.ToString("N1")</h3>
+                        <div class="flex items-center mt-1 gap-0.5">
+                            @for (int i = 0; i < 5; i++)
+                            {
+                                <span class="bi bi-star-fill text-yellow-400 text-[10px]"></span>
+                            }
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-purple-600 flex items-center justify-center shadow">
+                        <span class="bi bi-star-fill text-white text-lg"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
+            <!-- Personnel by Assignment - PIE CHART -->
+            <div class="bg-white rounded-lg p-4 shadow hover:shadow-md transition-shadow duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-gray-800">Personnel by Assignment</h3>
+                    <span class="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">@totalPersonnel Total</span>
+                </div>
+                <div class="flex flex-col md:flex-row items-center justify-around gap-4">
+                    <!-- Pie Chart -->
+                    <div class="relative">
+                        <div class="w-32 h-32 md:w-36 md:h-36 rounded-full shadow-lg" style="background: conic-gradient(
+                            #0066cc 0deg 262.8deg,
+                            #00a651 262.8deg 313.2deg,
+                            #ff8c00 313.2deg 342deg,
+                            #9933cc 342deg 360deg
+                        );">
+                        </div>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <div class="w-16 h-16 md:w-18 md:h-18 bg-white rounded-full shadow-inner flex items-center justify-center">
+                                <div class="text-center">
+                                    <p class="text-lg font-bold text-gray-800">100%</p>
+                                    <p class="text-[10px] text-gray-500">Active</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                            <!-- Legend -->
+                            <div class="flex flex-col gap-2">
+                                @foreach (var assignment in personnelByAssignment)
+                                {
+                                    <div class="flex items-center gap-2 group cursor-pointer">
+                                        <div class="w-3 h-3 rounded shadow @GetPieColor(assignment.Name)"></div>
+                                        <div class="flex-1">
+                                            <p class="text-xs font-semibold text-gray-700 group-hover:text-blue-600 transition-colors">@assignment.Name</p>
+                                            <p class="text-[10px] text-gray-500">@assignment.Count personnel (@assignment.Percentage%)</p>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+            <!-- Equipment by Category - COLUMN CHART -->
+            <div class="bg-white rounded-lg p-4 shadow hover:shadow-md transition-shadow duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-gray-800">Equipment by Category</h3>
+                    <span class="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">@totalEquipment Items</span>
+                </div>
+                <div class="flex items-end justify-around gap-2 h-48 px-2">
+                                @foreach (var equipment in equipmentByCategory)
+                                {
+                                    <div class="flex flex-col items-center flex-1 max-w-[60px] group">
+                                        <div class="w-full h-40 flex items-end justify-center">
+                                            <div class="w-8 md:w-10 rounded-t-lg bg-gradient-to-t from-green-600 to-green-400 hover:from-green-700 hover:to-green-500 transition-all duration-500 shadow flex items-start justify-center pt-1 cursor-pointer transform group-hover:scale-105" 
+                                                 style="height: @equipment.Percentage%">
+                                                <span class="text-white font-bold text-[10px]">@equipment.Count</span>
+                                            </div>
+                                        </div>
+                                        <p class="mt-1 text-[10px] font-semibold text-gray-600 text-center leading-tight group-hover:text-green-600 transition-colors">@equipment.Name</p>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Fund Source and Allotment Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
+            <!-- Fund Source Table -->
+            <div class="bg-white rounded-lg p-4 shadow hover:shadow-md transition-shadow duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-gray-800">Fund Sources</h3>
+                    <span class="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">4 Sources</span>
+                </div>
+                <div class="overflow-hidden rounded-lg border border-gray-200">
+                    <table class="w-full">
+                        <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                            <tr>
+                                <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Source</th>
+                                <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Amount</th>
+                                <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Share</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach (var fund in fundSources)
+                            {
+                                <tr class="hover:bg-blue-50 transition-colors group">
+                                    <td class="px-2 py-2 text-xs font-semibold text-gray-700 group-hover:text-blue-600">@fund.Name</td>
+                                    <td class="px-2 py-2 text-xs text-gray-600 font-medium">₱@fund.Amount.ToString("N2")</td>
+                                    <td class="px-2 py-2">
+                                        <div class="flex items-center gap-1">
+                                            <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                                <div class="h-full bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500" style="width: @fund.Percentage%"></div>
+                                            </div>
+                                            <span class="text-[10px] font-bold text-gray-700 min-w-[30px]">@fund.Percentage%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+                <!-- Allotment Class Table -->
+                <div class="bg-white rounded-lg p-4 shadow hover:shadow-md transition-shadow duration-300">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-gray-800">Allotment Classes</h3>
+                        <span class="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">3 Classes</span>
+                    </div>
+                    <div class="overflow-hidden rounded-lg border border-gray-200">
+                        <table class="w-full">
+                            <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                                <tr>
+                                    <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Class</th>
+                                    <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Amount</th>
+                                    <th class="text-left px-2 py-2 text-[10px] font-bold text-gray-600 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200">
+                                @foreach (var allotment in allotmentClasses)
+                                {
+                                    <tr class="hover:bg-green-50 transition-colors group">
+                                        <td class="px-2 py-2 text-xs font-semibold text-gray-700 group-hover:text-green-600">@allotment.Name</td>
+                                        <td class="px-2 py-2 text-xs text-gray-600 font-medium">₱@allotment.Amount.ToString("N2")</td>
+                                        <td class="px-2 py-2">
+                                            <span class="@GetStatusBadgeClass(allotment.Status)">
+                                                @allotment.Status
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        <!-- Line Chart - Budget Utilization -->
+        <div class="bg-white rounded-lg p-4 shadow hover:shadow-md transition-shadow duration-300 mb-4">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-gray-800">Budget Utilization Trend</h3>
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-semibold">Monthly Progress</span>
+                </div>
+            </div>
+            <div class="w-full">
+                <div class="flex gap-2 mb-2">
+                    <div class="flex flex-col justify-between text-[10px] text-gray-500 font-medium h-36">
+                        <span>100%</span>
+                        <span>75%</span>
+                        <span>50%</span>
+                        <span>25%</span>
+                        <span>0%</span>
+                    </div>
+                    <div class="flex-1 relative">
+                        <svg viewBox="0 0 600 200" class="w-full h-36">
+                            <!-- Grid lines -->
+                            <line x1="0" y1="0" x2="600" y2="0" stroke="#e2e8f0" stroke-width="1"/>
+                            <line x1="0" y1="50" x2="600" y2="50" stroke="#e2e8f0" stroke-width="1"/>
+                            <line x1="0" y1="100" x2="600" y2="100" stroke="#e2e8f0" stroke-width="1"/>
+                            <line x1="0" y1="150" x2="600" y2="150" stroke="#e2e8f0" stroke-width="1"/>
+                            <line x1="0" y1="200" x2="600" y2="200" stroke="#e2e8f0" stroke-width="1"/>
+
+                            <!-- Gradient definition -->
+                            <defs>
+                                <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" style="stop-color:#0066cc;stop-opacity:1" />
+                                    <stop offset="100%" style="stop-color:#00a651;stop-opacity:1" />
+                                </linearGradient>
+                                <filter id="shadow">
+                                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.3"/>
+                                </filter>
+                            </defs>
+
+                            <!-- Line path with gradient -->
+                            <path d="M 0,160 L 100,140 L 200,112 L 300,80 L 400,64 L 500,48 L 600,40" 
+                                  fill="none" 
+                                  stroke="url(#lineGradient)" 
+                                  stroke-width="3"
+                                  filter="url(#shadow)"
+                                  class="animate-draw-line"/>
+
+                            <!-- Area fill -->
+                            <path d="M 0,160 L 100,140 L 200,112 L 300,80 L 400,64 L 500,48 L 600,40 L 600,200 L 0,200 Z" 
+                                  fill="url(#lineGradient)" 
+                                  opacity="0.1"/>
+
+                            <!-- Data points -->
+                            <circle cx="0" cy="160" r="5" fill="#0066cc" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 0.3s"/>
+                            <circle cx="100" cy="140" r="5" fill="#0066cc" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 0.5s"/>
+                            <circle cx="200" cy="112" r="5" fill="#0066cc" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 0.7s"/>
+                            <circle cx="300" cy="80" r="5" fill="#00a651" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 0.9s"/>
+                            <circle cx="400" cy="64" r="5" fill="#00a651" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 1.1s"/>
+                            <circle cx="500" cy="48" r="5" fill="#00a651" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 1.3s"/>
+                            <circle cx="600" cy="40" r="5" fill="#00a651" class="animate-fade-in cursor-pointer hover:r-7 transition-all" style="animation-delay: 1.5s"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="flex justify-around pl-8 text-[10px] font-semibold text-gray-600">
+                                @foreach (var month in monthlyData)
+                                {
+                                    <span class="hover:text-blue-600 transition-colors cursor-pointer">@month.Month</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+        
+
+
+    </div>
+
+<style>
+    @@keyframes draw-line {
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    @@keyframes fade-in {
+        from {
+            opacity: 0;
+            transform: scale(0.8);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    .animate-draw-line {
+        stroke-dasharray: 800;
+        stroke-dashoffset: 800;
+        animation: draw-line 2s ease-out forwards;
+    }
+
+    .animate-fade-in {
+        opacity: 0;
+        animation: fade-in 0.5s ease-out forwards;
+    }
+
+    /* Smooth scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+</style>
+
+@code {
+    // Summary Statistics
+    private int totalPersonnel = 0;
+    private int totalEquipment = 1523;
+    private decimal totalBudget = 15750000;
+    private decimal averageRating = 4.3m;
+
+    private List<RecentActivity> recentActivities = new();
+    private List<PersonnelListDapper> PersonnelList = new();
+    private decimal personnelVariance;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!SessionData.IsLoggedIn)
+        {
+            Navigation.NavigateTo("login", forceLoad: true);
+            return;
+        }
+
+        PersonnelList = await PersonnelService.GetPersonnelListAsync();
+
+        totalPersonnel = PersonnelList.Count;
+
+        var now = DateTime.UtcNow;
+
+        // Current month
+        var lastMonthCount = await PersonnelService.GetPersonnelListAsync(null, now.AddMonths(-1));
+
+        // Last month
+
+        if (lastMonthCount.Count > 0)
+        {
+            personnelVariance = ((decimal)(totalPersonnel - lastMonthCount.Count) / lastMonthCount.Count) * 100;
+        }
+
+        await LoadNotifications();
+    }
+
+    // Personnel by Assignment
+    private List<ChartData> personnelByAssignment = new()
+            {
+                new ChartData { Name = "Teachers", Count = 180, Percentage = 73 },
+                new ChartData { Name = "Admin Staff", Count = 35, Percentage = 14 },
+                new ChartData { Name = "Support Staff", Count = 20, Percentage = 8 },
+                new ChartData { Name = "Maintenance", Count = 10, Percentage = 4 }
+            };
+
+    // Equipment by Category
+    private List<ChartData> equipmentByCategory = new()
+            {
+                new ChartData { Name = "Computers", Count = 580, Percentage = 80 },
+                new ChartData { Name = "Furniture", Count = 420, Percentage = 58 },
+                new ChartData { Name = "Lab Equipment", Count = 320, Percentage = 44 },
+                new ChartData { Name = "Office Supplies", Count = 203, Percentage = 28 }
+            };
+
+    // Monthly Budget Utilization Data
+    private List<MonthlyData> monthlyData = new()
+            {
+                new MonthlyData { Month = "Jan", Percentage = 20 },
+                new MonthlyData { Month = "Feb", Percentage = 30 },
+                new MonthlyData { Month = "Mar", Percentage = 44 },
+                new MonthlyData { Month = "Apr", Percentage = 60 },
+                new MonthlyData { Month = "May", Percentage = 68 },
+                new MonthlyData { Month = "Jun", Percentage = 76 },
+                new MonthlyData { Month = "Jul", Percentage = 80 }
+            };
+
+    // Fund Sources
+    private List<FundSource> fundSources = new()
+            {
+                new FundSource { Name = "National Budget", Amount = 8500000, Percentage = 54 },
+                new FundSource { Name = "MOOE", Amount = 4250000, Percentage = 27 },
+                new FundSource { Name = "SEF", Amount = 2000000, Percentage = 13 },
+                new FundSource { Name = "Other Sources", Amount = 1000000, Percentage = 6 }
+            };
+
+    // Allotment Classes
+    private List<AllotmentClass> allotmentClasses = new()
+            {
+                new AllotmentClass { Name = "Personnel Services", Amount = 9500000, Status = "Active" },
+                new AllotmentClass { Name = "MOOE", Amount = 4250000, Status = "Active" },
+                new AllotmentClass { Name = "Capital Outlay", Amount = 2000000, Status = "Allocated" }
+            };
+
+    // Helper Methods
+    private string GetPieColor(string name)
+    {
+        return name switch
+        {
+            "Teachers" => "bg-blue-600",
+            "Admin Staff" => "bg-green-600",
+            "Support Staff" => "bg-orange-500",
+            "Maintenance" => "bg-purple-600",
+            _ => "bg-gray-500"
+        };
+    }
+
+    private string GetActivityIconClass(string type)
+    {
+        return type switch
+        {
+            "cart-plus" => "bg-gradient-to-br from-green-400 to-green-600",
+            "person-fiil-up" => "bg-gradient-to-br from-blue-400 to-blue-600",
+            "transaction" => "bg-gradient-to-br from-orange-400 to-orange-600",
+            "report" => "bg-gradient-to-br from-purple-400 to-purple-600",
+            "purchace request" => "bg-gradient-to-br from-yellow-400 to-yellow-600",
+            "purchace order" => "bg-gradient-to-br from-blue-400 to-blue-600",
+            "IAR" => "bg-gradient-to-br from-green-400 to-green-600",
+            "par" => "bg-gradient-to-br from-orange-400 to-orange-600",
+            "ics" => "bg-gradient-to-br from-purple-400 to-purple-600",
+            "arrow-left-right" => "bg-gradient-to-br from-teal-400 to-teal-600",
+            "create" => "bg-gradient-to-br from-blue-400 to-blue-600",
+            "update" => "bg-gradient-to-br from-green-400 to-green-600",
+            _ => "bg-gradient-to-br from-gray-400 to-gray-600"
+        };
+    }
+
+    private string GetStatusBadgeClass(string status)
+    {
+        return status.ToLower() switch
+        {
+            "active" => "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800",
+            "pending" => "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-100 text-yellow-800",
+            "allocated" => "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800",
+            _ => "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-800"
+        };
+    }
+
+    // Notification dropdown state
+    private bool showNotifications = false;
+
+    private void ToggleNotifications()
+    {
+        showNotifications = !showNotifications;
+    }
+
+    private async Task MarkAsRead(RecentActivity activity)
+    {
+        if (activity == null) return;
+
+        await NotificationService.MarkAsReadAsync(activity.Id);
+        activity.IsRead = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadNotifications()
+    {
+        Console.WriteLine($"UserID: {SessionData.UserID}");
+
+        if (SessionData.UserID != null)
+        {
+            var notifications = await NotificationService.GetNotificationsAsync(SessionData.UserID);
+
+            Console.WriteLine($"Notifications found: {notifications.Count}");
+
+            recentActivities = notifications.Select(n => new RecentActivity
+            {
+                Id = n.Id,
+                Type = n.Type,
+                Icon = n.Icon,
+                Title = n.Title,
+                CreatedAt = n.CreatedAt,
+                Time = GetRelativeTime(n.CreatedAt),
+                IsRead = n.IsRead
+            }).ToList();
+            StateHasChanged();
+        }
+        else
+        {
+            recentActivities = new List<RecentActivity>();
+        }
+    }
+
+    private string GetRelativeTime(DateTime dateTime)
+    {
+        var ts = DateTime.UtcNow - dateTime.ToUniversalTime();
+
+        if (ts.TotalSeconds < 60)
+            return "just now";
+        if (ts.TotalMinutes < 60)
+            return $"{(int)ts.TotalMinutes} minutes ago";
+        if (ts.TotalHours < 24)
+            return $"{(int)ts.TotalHours} hours ago";
+        return $"{(int)ts.TotalDays} days ago";
+    }
+
+            // Data Models
+        public class ChartData
+        {
+            public string Name { get; set; } = string.Empty;
+            public int Count { get; set; }
+            public int Percentage { get; set; }
+        }
+
+        public class FundSource
+        {
+            public string Name { get; set; } = string.Empty;
+            public decimal Amount { get; set; }
+            public int Percentage { get; set; }
+        }
+
+        public class AllotmentClass
+        {
+            public string Name { get; set; } = string.Empty;
+            public decimal Amount { get; set; }
+            public string Status { get; set; } = string.Empty;
+        }
+
+        public class RecentActivity
+        {
+            public int Id { get; set; }
+            public string Type { get; set; } = string.Empty;
+            public string Icon { get; set; } = string.Empty;
+            public string Title { get; set; } = string.Empty;
+            public string Time { get; set; } = string.Empty;
+            public bool IsRead { get; set; }
+            public DateTime CreatedAt { get; set; }
+        }
+
+        public class MonthlyData
+        {
+            public string Month { get; set; } = string.Empty;
+            public int Percentage { get; set; }
+        }
+
+         // Filter dropdown state
+            private bool showFilterDropdown = false;
+            private string selectedPeriod = "This Month";
+
+            private void ToggleFilterDropdown()
+            {
+                showFilterDropdown = !showFilterDropdown;
+            }
+
+            private void SelectThisMonth()
+            {
+                selectedPeriod = "This Month";
+                showFilterDropdown = false;
+                // Add logic to filter data for current month
+                StateHasChanged();
+            }
+
+            private void SelectQuarter()
+            {
+                selectedPeriod = "Quarter";
+                showFilterDropdown = false;
+                // Add logic to filter data for current quarter
+                StateHasChanged();
+            }
+
+            private void SelectAnnual()
+            {
+                selectedPeriod = "Annual";
+                showFilterDropdown = false;
+                // Add logic to filter data for current year
+                StateHasChanged();
+            }
+}

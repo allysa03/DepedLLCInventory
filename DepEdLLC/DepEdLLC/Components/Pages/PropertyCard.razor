@@ -1,0 +1,681 @@
+﻿@page "/counter/property-card"
+@using System.Collections.Generic
+@using DepEdLLC.Services
+@using System.Linq
+@using System
+@using DepEdLLC.Models
+@inject IJSRuntime JS
+
+<PageTitle>Property Card</PageTitle>
+
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+    <!-- Page Header -->
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">Property Card</h1>
+            <p class="text-xs text-gray-500">DepEd Division of Lapu-Lapu City &mdash; Supply &amp; Property Management</p>
+        </div>
+        <button class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 flex items-center gap-1.5 shadow-md hover:shadow-lg"
+                @onclick="OpenNewPropertyModal">
+            + Add Property Card
+        </button>
+    </div>
+
+    <!-- Search + Filters -->
+    <div class="flex items-center gap-2 mb-4">
+        <div class="relative">
+            <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></span>
+            <input style="width: 28rem;"
+                   class="pl-8 pr-3 py-1.5 border-2 border-gray-300 rounded-lg text-xs bg-white text-gray-800 focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                   type="text"
+                   placeholder="Search by property name, no., or entity..."
+                   @bind="searchTerm"
+                   @bind:event="oninput" />
+        </div>
+        <div class="flex-1"></div>
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="fundFilter" @bind:after="ApplyFilters">
+            <option value="">All Funds</option>
+            <option value="National">National</option>
+            <option value="Local">Local</option>
+            <option value="SEF">SEF</option>
+        </select>
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="balanceFilter" @bind:after="ApplyFilters">
+            <option value="">All Balance</option>
+            <option value="withstock">With Stock</option>
+            <option value="depleted">Depleted</option>
+        </select>
+    </div>
+
+    <!-- Main Table -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-xs">
+                <thead>
+                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Property No.</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Property / Equipment</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Entity Name</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Fund Cluster</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Source of Fund</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Date Acquired</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Balance</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @if (displayedCards.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-12">
+                                <div class="flex flex-col items-center justify-center text-gray-400">
+                                    <span class="bi bi-inbox text-4xl mb-2"></span>
+                                    <p class="text-sm font-medium">No property cards found</p>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var card in displayedCards)
+                        {
+                            <tr class="transition-all duration-200 hover:bg-blue-50 hover:shadow-sm">
+                                <!-- items.propertyNumber -->
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="font-bold text-[rgb(5,39,103)] font-mono text-xs tracking-wide">@card.Header.PropertyNo</span>
+                                </td>
+                                <!-- items.itemName -->
+                                <td class="px-3 py-2.5 text-gray-800 font-medium border-r border-gray-50">@card.Header.PropertyPlantEquip</td>
+                                <!-- offices.name -->
+                                <td class="px-3 py-2.5 text-gray-600 border-r border-gray-50">@card.Header.EntityName</td>
+                                <!-- no DB column yet — hardcoded -->
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                                        @card.Header.FundCluster
+                                    </span>
+                                </td>
+                                <!-- no DB column yet — hardcoded -->
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                                        @card.Header.SourceOfFund
+                                    </span>
+                                </td>
+                                <!-- item_iar.receivedDate (first receipt) -->
+                                <td class="px-3 py-2.5 text-gray-600 border-r border-gray-50">@card.Header.DateAcquired</td>
+                                <!-- computed from entries -->
+                                <td class="px-3 py-2.5 text-center font-bold border-r border-gray-50 @(card.CurrentBalance == 0 ? "text-red-600" : "text-[rgb(5,39,103)]")">
+                                    @card.CurrentBalance
+                                </td>
+                                <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button @onclick="() => OpenViewModal(card)"
+                                                class="px-2 py-1 bg-blue-500 text-white rounded text-[10px] font-medium hover:bg-blue-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            View
+                                        </button>
+                                        <button @onclick="() => OpenDeleteModal(card)"
+                                                class="px-2 py-1 bg-red-500 text-white rounded text-[10px] font-medium hover:bg-red-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Table footer counts -->
+        <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
+            <div class="flex items-center gap-1">
+                <span class="bi bi-info-circle"></span>
+                <span>Total Properties: <strong class="text-[rgb(5,39,103)]">@displayedCards.Count</strong></span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL: View Property Card  -->
+@if (showViewModal && selectedCard != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
+
+            <!-- Modal header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-card-checklist"></span>
+                    Property Card &mdash; @selectedCard.Header.PropertyPlantEquip
+                    <span class="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                        @selectedCard.Header.PropertyNo
+                    </span>
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseViewModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <!-- Header info strip -->
+            <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 flex-shrink-0">
+                <div class="grid grid-cols-3 gap-4 mb-2">
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Entity Name</span>
+                        <!-- offices.name -->
+                        <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.EntityName</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Property, Plant &amp; Equipment</span>
+                        <!-- items.itemName -->
+                        <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.PropertyPlantEquip</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Source of Fund</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.SourceOfFund</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-4">
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Fund Cluster</span>
+                        <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.FundCluster</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Property No.</span>
+                        <!-- items.propertyNumber -->
+                        <span class="text-xs text-[rgb(5,39,103)] font-bold font-mono">@selectedCard.Header.PropertyNo</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Date Acquired / Purchase</span>
+                        <!-- item_iar.receivedDate -->
+                        <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.DateAcquired</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1 flex flex-col gap-4">
+
+                <!-- Items table: items.model / items.serialNumber / items.itemName / item_unit.name -->
+                <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Brand &amp; Model</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Serial No.</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Description</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @if (!selectedCard.Items.Any())
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-6">
+                                            <div class="flex flex-col items-center justify-center text-gray-400">
+                                                <span class="bi bi-inbox text-2xl mb-1"></span>
+                                                <p class="text-xs">No items recorded</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var item in selectedCard.Items)
+                                    {
+                                        <tr class="transition-all duration-200 hover:bg-blue-50">
+                                            <!-- items.model -->
+                                            <td class="px-3 py-2 text-gray-700 border-r border-gray-50">@item.BrandModel</td>
+                                            <!-- items.serialNumber -->
+                                            <td class="px-3 py-2 font-mono text-[10px] text-gray-600 border-r border-gray-50">@item.SerialNo</td>
+                                            <!-- items.itemName -->
+                                            <td class="px-3 py-2 text-gray-700 border-r border-gray-50">@item.Description</td>
+                                            <!-- item_unit.name -->
+                                            <td class="px-3 py-2 text-gray-500">@item.Details</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Ledger table — Sources: item_iar + item_invoice + item_po + item_pr + offices + personnel -->
+                <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Date Issued</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Reference (PAR/ICS)</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" colspan="1">Receipt</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" colspan="3">Issue / Transfer / Disposal</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Balance Qty</th>
+                                    <th class="px-3 py-2 text-right font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Amount</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider" rowspan="2">Remarks</th>
+                                </tr>
+                                <tr style="background-color: rgb(197,214,232)">
+                                    <th class="px-3 py-1.5 text-center font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Qty</th>
+                                    <th class="px-3 py-1.5 text-center font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Qty</th>
+                                    <th class="px-3 py-1.5 text-left font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Officer</th>
+                                    <th class="px-3 py-1.5 text-left font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Office / School</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @if (!selectedCard.Entries.Any())
+                                {
+                                    <tr>
+                                        <td colspan="9" class="text-center py-10">
+                                            <div class="flex flex-col items-center justify-center text-gray-400">
+                                                <span class="bi bi-inbox text-3xl mb-2"></span>
+                                                <p class="text-xs font-medium">No entries recorded</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var entry in selectedCard.Entries)
+                                    {
+                                        <tr class="transition-all duration-200 hover:bg-blue-50">
+                                            <!-- item_iar.receivedDate -->
+                                            <td class="px-3 py-2 text-gray-600 border-r border-gray-50 whitespace-nowrap">@entry.DateIssued</td>
+                                            <!-- item_iar.iarNumber -->
+                                            <td class="px-3 py-2 text-gray-500 border-r border-gray-50">
+                                                @if (!string.IsNullOrEmpty(entry.Reference))
+                                                {
+                                                    <span class="font-mono text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">@entry.Reference</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-gray-300">&quot;</span>
+                                                }
+                                            </td>
+                                            <!-- item_pr.quantity — green -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold text-green-700">
+                                                @(entry.ReceiptQty > 0 ? entry.ReceiptQty.ToString() : "")
+                                            </td>
+                                            <!-- issue qty — 0 for now, no issue table yet — red -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold text-red-600">
+                                                @(entry.IssueQty > 0 ? entry.IssueQty.ToString() : "")
+                                            </td>
+                                            <!-- personnel.firstName + lastName (item_iar.receivedBy) -->
+                                            <td class="px-3 py-2 text-gray-700 border-r border-gray-50">@entry.Officer</td>
+                                            <!-- offices.name (item_pr.reqOffice) -->
+                                            <td class="px-3 py-2 text-gray-700 border-r border-gray-50">@entry.OfficeSchool</td>
+                                            <!-- running balance -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold @(entry.BalanceQty == 0 ? "text-red-600" : "text-[rgb(5,39,103)]")">
+                                                @entry.BalanceQty
+                                            </td>
+                                            <!-- item_pr.cost -->
+                                            <td class="px-3 py-2 text-right border-r border-gray-50 text-gray-700">
+                                                @(entry.Amount > 0 ? "₱" + entry.Amount.ToString("N2") : "")
+                                            </td>
+                                            <td class="px-3 py-2 text-gray-500 text-[10px]">@entry.Remarks</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                            @if (selectedCard.Entries.Any())
+                            {
+                                <tfoot>
+                                    <tr class="bg-blue-50">
+                                        <td colspan="2" class="px-3 py-2 text-right text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider border-t-2 border-[rgb(5,39,103)]">Totals</td>
+                                        <td class="px-3 py-2 text-center font-bold text-green-700 border-t-2 border-[rgb(5,39,103)]">@selectedCard.Entries.Sum(e => e.ReceiptQty)</td>
+                                        <td class="px-3 py-2 text-center font-bold text-red-600 border-t-2 border-[rgb(5,39,103)]">@selectedCard.Entries.Sum(e => e.IssueQty)</td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                        <td class="px-3 py-2 text-center font-bold text-[rgb(5,39,103)] border-t-2 border-[rgb(5,39,103)]">@(selectedCard.Entries.LastOrDefault()?.BalanceQty ?? 0)</td>
+                                        <td class="px-3 py-2 text-right font-bold text-[rgb(5,39,103)] border-t-2 border-[rgb(5,39,103)]">₱@selectedCard.TotalAmount.ToString("N2")</td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                    </tr>
+                                </tfoot>
+                            }
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal footer -->
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end gap-2 flex-shrink-0">
+                <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                        @onclick="CloseViewModal">
+                    Close
+                </button>
+                <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                        @onclick="async () => await GeneratePropertyCardPdf()">
+                    <span class="bi bi-printer-fill"></span> Generate PDF
+                </button>
+            </div>
+
+        </div>
+    </div>
+}
+
+<!-- MODAL: Delete Confirmation  -->
+@if (showDeleteModal && cardToDelete != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <div class="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold">Confirm Delete</h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseDeleteModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <div class="mb-3 px-3 py-2 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p class="text-xs text-gray-800 m-0">
+                        Are you sure you want to delete property card for
+                        <strong class="text-red-600">@cardToDelete.Header.PropertyPlantEquip</strong>?
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseDeleteModal">
+                        Cancel
+                    </button>
+                    <button class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="DoDelete">
+                        <span class="bi bi-trash-fill"></span>
+                        Delete Property Card
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- MODAL: Add Property Card  -->
+<!-- MODAL: Add Property Card -->
+@if (showNewPropertyModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <!-- Modal header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-plus-circle"></span>
+                    Add Property Card
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseNewPropertyModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-gray-500 mb-4">Fill in the property details to create a new property card.</p>
+
+                <!-- Entity Name: required, re-evaluates CanSaveProperty on every keystroke -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Entity Name *</label>
+                    <input type="text"
+                           class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                           placeholder="e.g. Division Office"
+                           @bind="newEntityName" @bind:event="oninput" />
+                </div>
+
+                <!-- Property No: required, re-evaluates CanSaveProperty on every keystroke -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Property No. *</label>
+                    <input type="text"
+                           class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                           placeholder="e.g. Deped-SELV-2023-001"
+                           @bind="newPropertyNo" @bind:event="oninput" />
+                </div>
+
+                <!-- PP&E: required, re-evaluates CanSaveProperty on every keystroke -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Property, Plant &amp; Equipment *</label>
+                    <input type="text"
+                           class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                           placeholder="e.g. Walkie Talkie Radio"
+                           @bind="newPropertyPlantEquip" @bind:event="oninput" />
+                </div>
+
+                <!-- Source of Fund + Fund Cluster: required dropdowns, re-evaluate on selection change -->
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Source of Fund *</label>
+                        <select class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                                @bind="newSourceOfFund">
+                            <option value="">— Select —</option>
+                            <option>National</option>
+                            <option>Local</option>
+                            <option>SEF</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Fund Cluster *</label>
+                        <select class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                                @bind="newFundCluster">
+                            <option value="">— Select —</option>
+                            <option>NATIONAL</option>
+                            <option>LOCAL</option>
+                            <option>SEF</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Date Acquired: required date picker, re-evaluates on date selection -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Date Acquired *</label>
+                    <input type="date"
+                           class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                           @bind="newDateAcquired" />
+                </div>
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <!-- Cancel button: closes modal and resets all fields -->
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseNewPropertyModal">
+                        Cancel
+                    </button>
+                    <!-- Save button: disabled and grayed out until all required fields are filled -->
+                    <button class="px-3 py-1.5 text-white rounded-lg text-xs font-semibold transition-all duration-300 shadow flex items-center gap-1
+                                       @(CanSaveProperty ? "bg-[rgb(5,39,103)] hover:bg-[rgb(3,30,80)] hover:shadow-md cursor-pointer" : "bg-gray-300 cursor-not-allowed")"
+                            disabled="@(CanSaveProperty ? null : "disabled")"
+                            @onclick="CloseNewPropertyModal">
+                        Save Property Card →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+
+    // ── Lists ──
+    private List<PropertyCardViewModel> allCards = new();
+    private List<PropertyCardViewModel> displayedCards = new();
+
+    // ── Filter state ──
+    private string _search = "";
+    private string searchTerm
+    {
+        get => _search;
+        set { _search = value; ApplyFilters(); }
+    }
+    private string fundFilter = "";
+    private string balanceFilter = "";
+
+    // ── Add Property Card form fields ──
+    private string newEntityName = "";          // Bound to Entity Name input
+    private string newPropertyNo = "";          // Bound to Property No. input
+    private string newPropertyPlantEquip = "";  // Bound to PP&E input
+    private string newSourceOfFund = "";        // Bound to Source of Fund dropdown
+    private string newFundCluster = "";         // Bound to Fund Cluster dropdown
+    private DateTime? newDateAcquired = null;        // Bound to Date Acquired date picker
+
+    // Returns true only when all required fields are filled — controls Save button state
+    private bool CanSaveProperty =>
+        !string.IsNullOrWhiteSpace(newEntityName) &&
+        !string.IsNullOrWhiteSpace(newPropertyNo) &&
+        !string.IsNullOrWhiteSpace(newPropertyPlantEquip) &&
+        !string.IsNullOrWhiteSpace(newSourceOfFund) &&
+        !string.IsNullOrWhiteSpace(newFundCluster) &&
+        newDateAcquired.HasValue;
+
+    private void CloseNewPropertyModal()
+    {
+        showNewPropertyModal = false;
+
+        // Reset all form fields so the modal is clean on next open
+        newEntityName = "";
+        newPropertyNo = "";
+        newPropertyPlantEquip = "";
+        newSourceOfFund = "";
+        newFundCluster = "";
+        newDateAcquired = null;
+    }
+
+    // ── Modal state ──
+    private bool showViewModal = false;
+    private bool showDeleteModal = false;
+    private bool showNewPropertyModal = false;
+    private PropertyCardViewModel? selectedCard = null;
+    private PropertyCardViewModel? cardToDelete = null;
+
+    // ── Init ──
+    protected override void OnInitialized()
+    {
+        LoadMockData(); // fills allCards with sample data
+        ApplyFilters(); // runs the search/filter logic to populate displayedCards
+    }
+
+    // ── Filters ──
+    private void ApplyFilters()
+    {
+        displayedCards = allCards
+            .Where(c =>
+                (string.IsNullOrEmpty(searchTerm) ||
+                 c.Header.PropertyPlantEquip.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 c.Header.PropertyNo.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 c.Header.EntityName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(fundFilter) ||
+                    c.Header.SourceOfFund.Equals(fundFilter, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(balanceFilter) ||
+                    (balanceFilter == "withstock" && c.CurrentBalance > 0) ||
+                    (balanceFilter == "depleted" && c.CurrentBalance == 0))
+            )
+            .OrderBy(c => c.Header.PropertyPlantEquip)
+            .ToList();
+    }
+
+    // ── Modal handlers ──
+    private void OpenViewModal(PropertyCardViewModel card) { selectedCard = card; showViewModal = true; }
+    private void CloseViewModal() { showViewModal = false; selectedCard = null; }
+    private void OpenDeleteModal(PropertyCardViewModel card) { cardToDelete = card; showDeleteModal = true; }
+    private void CloseDeleteModal() { showDeleteModal = false; cardToDelete = null; }
+    private void OpenNewPropertyModal() { showNewPropertyModal = true; }
+
+    // for delete function
+    private void DoDelete()
+    {
+        if (cardToDelete != null) { allCards.Remove(cardToDelete); ApplyFilters(); }
+        CloseDeleteModal();
+    }
+
+    // Generates PDF and triggers browser download via downloadPdfFromBase64 JS function
+    private async Task GeneratePropertyCardPdf()
+    {
+        if (selectedCard == null) return;
+        var generator = new PropertyCardPdfGenerator();
+        var pdfBytes = generator.GeneratePdf(selectedCard);
+        var base64 = Convert.ToBase64String(pdfBytes);
+        var fileName = $"PropertyCard_{selectedCard.Header.PropertyNo}_{DateTime.Now:yyyyMMdd}.pdf";
+        await JS.InvokeVoidAsync("downloadPdfFromBase64", base64, fileName);
+    }
+
+    private static string BalanceBadgeClass(PropertyCardViewModel c) =>
+        c.CurrentBalance == 0 ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800";
+
+    // ── Mock data/sample data ──
+    private void LoadMockData()
+    {
+        allCards = new List<PropertyCardViewModel>
+        {
+            new()
+            {
+                Header = new PropertyCardHeader
+                {
+                    Id = 1,
+                    EntityName         = "Division Office",
+                    PropertyPlantEquip = "Walkie Talkie Radio",
+                    SourceOfFund       = "National",
+                    FundCluster        = "NATIONAL",
+                    PropertyNo         = "Deped-SELV-2023-001",
+                    DateAcquired       = "April 2023"
+                },
+                Items = new List<PropertyCardItem>
+                {
+                    new() { BrandModel = "", SerialNo = "22PH0613728", Description = "Walkie Talkie Radio", Details = "Unit" },
+                    new() { BrandModel = "", SerialNo = "22PH0610034", Description = "Walkie Talkie Radio", Details = "Unit" },
+                    new() { BrandModel = "", SerialNo = "22PH0613746", Description = "Walkie Talkie Radio", Details = "Unit" },
+                    new() { BrandModel = "", SerialNo = "22PH0612795", Description = "Walkie Talkie Radio", Details = "Unit" },
+                },
+                Entries = new List<PropertyCardEntry>
+                {
+                    new() { DateIssued = "April 2023", Reference = "IAR-2023-001", ReceiptQty = 4, IssueQty = 0, Officer = "",                   OfficeSchool = "",         BalanceQty = 4, Amount = 0,        Remarks = "" },
+                    new() { DateIssued = "",            Reference = "2023-014",    ReceiptQty = 0, IssueQty = 4, Officer = "Victoria T. Pasaje", OfficeSchool = "D.O/SGOD", BalanceQty = 0, Amount = 3500.00m, Remarks = "" },
+                }
+            },
+            new()
+            {
+                Header = new PropertyCardHeader
+                {
+                    Id = 2,
+                    EntityName         = "Division Office",
+                    PropertyPlantEquip = "Laptop Computer",
+                    SourceOfFund       = "National",
+                    FundCluster        = "NATIONAL",
+                    PropertyNo         = "Deped-SELV-2023-002",
+                    DateAcquired       = "June 2023"
+                },
+                Items = new List<PropertyCardItem>
+                {
+                    new() { BrandModel = "Lenovo ThinkPad", SerialNo = "PF3A1234", Description = "Laptop Computer", Details = "Unit" },
+                    new() { BrandModel = "Lenovo ThinkPad", SerialNo = "PF3A5678", Description = "Laptop Computer", Details = "Unit" },
+                },
+                Entries = new List<PropertyCardEntry>
+                {
+                    new() { DateIssued = "June 2023", Reference = "IAR-2023-010", ReceiptQty = 2, IssueQty = 0, Officer = "",               OfficeSchool = "",        BalanceQty = 2, Amount = 0,         Remarks = "" },
+                    new() { DateIssued = "",           Reference = "2023-021",    ReceiptQty = 0, IssueQty = 1, Officer = "Juan dela Cruz", OfficeSchool = "D.O/ICT", BalanceQty = 1, Amount = 45000.00m, Remarks = "" },
+                }
+            },
+            new()
+            {
+                Header = new PropertyCardHeader
+                {
+                    Id = 3,
+                    EntityName         = "Division Office",
+                    PropertyPlantEquip = "Printer, Inkjet",
+                    SourceOfFund       = "Local",
+                    FundCluster        = "LOCAL",
+                    PropertyNo         = "Deped-SELV-2022-010",
+                    DateAcquired       = "March 2022"
+                },
+                Items = new List<PropertyCardItem>
+                {
+                    new() { BrandModel = "Epson L3210", SerialNo = "X8KY012345", Description = "Inkjet Printer", Details = "Unit" },
+                },
+                Entries = new List<PropertyCardEntry>
+                {
+                    new() { DateIssued = "March 2022", Reference = "IAR-2022-003", ReceiptQty = 1, IssueQty = 0, Officer = "",               OfficeSchool = "",          BalanceQty = 1, Amount = 0,         Remarks = "" },
+                    new() { DateIssued = "",            Reference = "2022-005",    ReceiptQty = 0, IssueQty = 1, Officer = "Maria S. Reyes", OfficeSchool = "D.O/Admin", BalanceQty = 0, Amount = 12000.00m, Remarks = "For Admin use" },
+                }
+            }
+        };
+    }
+}

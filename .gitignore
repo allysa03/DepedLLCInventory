@@ -1,0 +1,9 @@
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.vsidx
+*.dtbcache.v2
+*.futdcache.v2
+/DepEdLLC/DepEdLLC/wwwroot/index.html

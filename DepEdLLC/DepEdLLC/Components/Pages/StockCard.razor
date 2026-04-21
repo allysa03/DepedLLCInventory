@@ -1,0 +1,591 @@
+﻿@page "/counter/stock-card"
+@using System.Collections.Generic
+@using DepEdLLC.Services
+@using System.Linq
+@using System
+@using DepEdLLC.Models
+@inject IJSRuntime JS
+
+
+<PageTitle>Stock Card</PageTitle>
+
+<!-- Page Header -->
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">Stock Card</h1>
+            <p class="text-xs text-gray-500">DepEd Division of Lapu-Lapu City &mdash; Supply &amp; Property Management</p>
+        </div>
+        <!-- Button to open the Add Stock Entry modal -->
+        <button class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 flex items-center gap-1.5 shadow-md hover:shadow-lg"
+                @onclick="OpenNewStockModal">
+            + Add Stock Entry
+        </button>
+    </div>
+
+    <!-- Search + Filters -->
+    <div class="flex items-center gap-2 mb-4">
+        <div class="relative">
+            <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></span>
+            <!-- Search input: filters by item name, stock no, or PO number on every keystroke -->
+            <input style="width: 28rem;"
+                   class="pl-8 pr-3 py-1.5 border-2 border-gray-300 rounded-lg text-xs bg-white text-gray-800 focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                   type="text"
+                   placeholder="Search by item name or stock no..."
+                   @bind="searchTerm"
+                   @bind:event="oninput" />
+        </div>
+        <div class="flex-1"></div>
+        <!-- Dropdown filter by unit of measurement -->
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="unitFilter" @bind:after="ApplyFilters">
+            <option value="">All Units</option>
+            <option value="pcs">PCS</option>
+            <option value="ream">REAM</option>
+            <option value="box">BOX</option>
+            <option value="unit">UNIT</option>
+            <option value="set">SET</option>
+        </select>
+        <!-- Dropdown filter by stock balance status -->
+        <select class="px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs font-semibold text-[rgb(5,39,103)] bg-white focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                @bind="balanceFilter" @bind:after="ApplyFilters">
+            <option value="">All Balance</option>
+            <option value="low">Low Stock</option>
+            <option value="ok">Sufficient</option>
+        </select>
+    </div>
+
+    <!-- Main Table -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-xs">
+                <thead>
+                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Stock No.</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Item Name</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">P.O #</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Re-Order Pt.</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Balance</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Status</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @* Show empty state if no cards match the current filters *@
+                    @if (displayedCards.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-12">
+                                <div class="flex flex-col items-center justify-center text-gray-400">
+                                    <span class="bi bi-inbox text-4xl mb-2"></span>
+                                    <p class="text-sm font-medium">No stock cards found</p>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @* Render one row per filtered stock card *@
+                        @foreach (var card in displayedCards)
+                        {
+                            <tr class="transition-all duration-200 hover:bg-blue-50 hover:shadow-sm">
+                                <!-- Stock number displayed in monospace font -->
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="font-bold text-[rgb(5,39,103)] font-mono text-xs tracking-wide">@card.Header.StockNo</span>
+                                </td>
+                                <td class="px-3 py-2.5 text-gray-800 font-medium border-r border-gray-50">@card.Header.ItemName</td>
+                                <td class="px-3 py-2.5 text-gray-600 border-r border-gray-50">@card.Header.PoNumber</td>
+                                <!-- Unit of measurement badge -->
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                                        @card.Header.UnitOfMeasurement
+                                    </span>
+                                </td>
+                                <td class="px-3 py-2.5 text-center text-gray-600 border-r border-gray-50">@card.Header.ReOrderPoint</td>
+                                <!-- Balance turns red when at or below re-order point -->
+                                <td class="px-3 py-2.5 text-center font-bold border-r border-gray-50 @(card.CurrentBalance <= card.Header.ReOrderPoint ? "text-red-600" : "text-[rgb(5,39,103)]")">
+                                    @card.CurrentBalance
+                                </td>
+                                <!-- Status badge: Low Stock (red) or Sufficient (green) -->
+                                <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                    <span class="@BalanceBadgeClass(card) px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                                        @(card.CurrentBalance <= card.Header.ReOrderPoint ? "Low Stock" : "Sufficient")
+                                    </span>
+                                </td>
+                                <!-- Action buttons: stopPropagation prevents row click conflicts -->
+                                <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <!-- Opens the ledger view modal for this card -->
+                                        <button @onclick="() => OpenViewModal(card)"
+                                                class="px-2 py-1 bg-blue-500 text-white rounded text-[10px] font-medium hover:bg-blue-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            View
+                                        </button>
+                                        <!-- Opens the delete confirmation modal for this card -->
+                                        <button @onclick="() => OpenDeleteModal(card)"
+                                                class="px-2 py-1 bg-red-500 text-white rounded text-[10px] font-medium hover:bg-red-600 transition-all duration-200 flex items-center gap-1 shadow-sm hover:shadow">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Table footer: shows total, low stock, and sufficient counts -->
+        <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
+            <div class="flex items-center gap-1">
+                <span class="bi bi-info-circle"></span>
+                <span>Total Items: <strong class="text-[rgb(5,39,103)]">@displayedCards.Count</strong></span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span>
+                    Low Stock: <strong class="text-red-600 ml-1">@allCards.Count(c => c.CurrentBalance <= c.Header.ReOrderPoint)</strong>
+                </span>
+                <span class="flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span>
+                    Sufficient: <strong class="text-green-700 ml-1">@allCards.Count(c => c.CurrentBalance > c.Header.ReOrderPoint)</strong>
+                </span>
+            </div>
+        </div>
+    </div>
+
+</div><!-- end main container -->
+
+<!-- MODAL: View Stock Card Ledger -->
+@if (showViewModal && selectedCard != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+
+            <!-- Modal header: shows item name and stock number -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-card-list"></span>
+                    Stock Card &mdash; @selectedCard.Header.ItemName
+                    <span class="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide">
+                        @selectedCard.Header.StockNo
+                    </span>
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseViewModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <!-- Item info strip: summary of header fields -->
+            <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 grid grid-cols-4 gap-4 flex-shrink-0">
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Item</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.ItemName</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">P.O #</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.PoNumber</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Unit of Measurement</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.UnitOfMeasurement.ToUpper()</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Re-Order Point</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedCard.Header.ReOrderPoint</span>
+                </div>
+            </div>
+
+            <!-- Ledger table: lists all receipt and issue transactions -->
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <!-- grouped column headers -->
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Date</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" rowspan="2">Reference</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" colspan="1">Receipt</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10" colspan="2">Issue</th>
+                                    <th class="px-3 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider" colspan="2">Balance</th>
+                                </tr>
+                               
+                                <!-- sub-column labels with light blue rows-->
+                                <tr style="background-color: rgb(197,214,232)">
+                                    <th class="px-3 py-1.5 text-center font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Qty</th>
+                                    <th class="px-3 py-1.5 text-center font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Qty</th>
+                                    <th class="px-3 py-1.5 text-left font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Office / Person</th>
+                                    <th class="px-3 py-1.5 text-center font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider border-r border-[rgb(5,39,103)]/20">Qty</th>
+                                    <th class="px-3 py-1.5 text-right font-semibold text-[10px] text-[rgb(5,39,103)] uppercase tracking-wider">Price</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @* Show empty state if no entries exist for this card *@
+                                @if (!selectedCard.Entries.Any())
+                                {
+                                    <tr>
+                                        <td colspan="7" class="text-center py-10">
+                                            <div class="flex flex-col items-center justify-center text-gray-400">
+                                                <span class="bi bi-inbox text-3xl mb-2"></span>
+                                                <p class="text-xs font-medium">No entries recorded</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @* Render one row per ledger entry *@
+                                    @foreach (var entry in selectedCard.Entries)
+                                    {
+                                        <tr class="transition-all duration-200 hover:bg-blue-50">
+                                            <!-- Date: shown as M/d/yyyy format -->
+                                            <td class="px-3 py-2 text-gray-600 border-r border-gray-50 whitespace-nowrap">
+                                                @(entry.Date.HasValue ? entry.Date.Value.ToString("M/d/yyyy") : "\"")
+                                            </td>
+                                            <!-- Reference: PO/PR number, shown as monospace badge if present -->
+                                            <td class="px-3 py-2 text-gray-500 border-r border-gray-50">
+                                                @if (!string.IsNullOrEmpty(entry.Reference))
+                                                {
+                                                    <span class="font-mono text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">@entry.Reference</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-gray-300">&quot;</span>
+                                                }
+                                            </td>
+                                            <!-- Receipt Qty: shown in green, blank if zero -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold text-green-700">
+                                                @(entry.ReceiptQty > 0 ? entry.ReceiptQty.ToString() : "")
+                                            </td>
+                                            <!-- Issue Qty: shown in red, blank if zero -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold text-red-600">
+                                                @(entry.IssueQty > 0 ? entry.IssueQty.ToString() : "")
+                                            </td>
+                                            <!-- Name or office the item was issued to -->
+                                            <td class="px-3 py-2 text-gray-700 border-r border-gray-50">@entry.IssuedTo</td>
+                                            <!-- Balance: red if at or below re-order point -->
+                                            <td class="px-3 py-2 text-center border-r border-gray-50 font-bold @(entry.BalanceQty <= selectedCard.Header.ReOrderPoint ? "text-red-600" : "text-[rgb(5,39,103)]")">
+                                                @entry.BalanceQty
+                                            </td>
+                                            <!-- Price: shown with peso sign, blank if zero -->
+                                            <td class="px-3 py-2 text-right text-gray-700">
+                                                @(entry.Price > 0 ? "₱" + entry.Price.ToString("N2") : "")
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                            @* Totals footer row: only shown when there are entries *@
+                            @if (selectedCard.Entries.Any())
+                            {
+                                <tfoot>
+                                    <tr class="bg-blue-50">
+                                        <td colspan="2" class="px-3 py-2 text-right text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider border-t-2 border-[rgb(5,39,103)]">Totals</td>
+                                        <!-- Sum of all received quantities -->
+                                        <td class="px-3 py-2 text-center font-bold text-green-700 border-t-2 border-[rgb(5,39,103)]">@selectedCard.Entries.Sum(e => e.ReceiptQty)</td>
+                                        <!-- Sum of all issued quantities -->
+                                        <td class="px-3 py-2 text-center font-bold text-red-600 border-t-2 border-[rgb(5,39,103)]">@selectedCard.Entries.Sum(e => e.IssueQty)</td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                        <!-- Final running balance from the last entry -->
+                                        <td class="px-3 py-2 text-center font-bold text-[rgb(5,39,103)] border-t-2 border-[rgb(5,39,103)]">@(selectedCard.Entries.LastOrDefault()?.BalanceQty ?? 0)</td>
+                                        <td class="border-t-2 border-[rgb(5,39,103)]"></td>
+                                    </tr>
+                                </tfoot>
+                            }
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal footer: Close and Generate PDF buttons -->
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end gap-2 flex-shrink-0">
+                <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                        @onclick="CloseViewModal">
+                    Close
+                </button>
+
+                
+                <!-- Triggers PDF generation for the currently viewed stock card -->
+                <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                        @onclick="async () => await GenerateStockCardPdf()">
+                    <span class="bi bi-printer-fill"></span> Generate PDF
+                </button>
+            </div>
+
+        </div>
+    </div>
+}
+
+
+<!-- MODAL: Delete Confirmation -->
+@if (showDeleteModal && cardToDelete != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <!-- Modal header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold">Confirm Delete</h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseDeleteModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <!-- Warning message with the item name highlighted -->
+                <div class="mb-3 px-3 py-2 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p class="text-xs text-gray-800 m-0">
+                        Are you sure you want to delete stock card for
+                        <strong class="text-red-600">@cardToDelete.Header.ItemName</strong>?
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <!-- Cancel button: closes modal without deleting -->
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseDeleteModal">
+                        Cancel
+                    </button>
+                    <!-- Confirm button: calls DoDelete() to remove the card -->
+                    <button class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="DoDelete">
+                        <span class="bi bi-trash-fill"></span>
+                        Delete Stock Card
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- MODAL: Add Stock Entry -->
+@if (showNewStockModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <!-- Modal header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-plus-circle"></span>
+                    Add Stock Entry
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseNewStockModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-gray-500 mb-4">Fill in the item details to create a new stock card entry.</p>
+
+                @* Form fields for creating a new stock card entry *@
+
+                <!-- Item name input -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Item Name *</label>
+                    <input type="text"
+                           class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                           placeholder="e.g. Calculator" />
+                </div>
+                <!-- PO number and unit of measurement side by side -->
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">P.O # *</label>
+                        <input type="text"
+                               class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                               placeholder="e.g. P.O # 2020-031" />
+                    </div>
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Unit *</label>
+                        <select class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all">
+                            <option value="">— Select unit —</option>
+                            <option>PCS</option>
+                            <option>REAM</option>
+                            <option>BOX</option>
+                            <option>UNIT</option>
+                            <option>SET</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- Receipt quantity and re-order point side by side -->
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Receipt Qty *</label>
+                        <input type="number" min="0"
+                               class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                               placeholder="0" />
+                    </div>
+                    <div>
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Re-Order Point</label>
+                        <input type="number" min="0"
+                               class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                               placeholder="5" />
+                    </div>
+                </div>
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <!-- Cancel button: closes modal without saving -->
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseNewStockModal">
+                        Cancel
+                    </button>
+                    <!-- Save button: TODO wire up to actual save logic -->
+                    <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="CloseNewStockModal">
+                        Save Entry →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+@code {
+
+    // ── Lists ──
+    private List<StockCardViewModel> allCards = new();      // Full unfiltered list
+    private List<StockCardViewModel> displayedCards = new(); // Filtered list shown in the table
+
+    // ── Filter state ──
+    private string _search = "";                             // Backing field for search input
+    private string searchTerm
+    {
+        get => _search;
+        set { _search = value; ApplyFilters(); }             // Re-filter on every keystroke
+    }
+    private string unitFilter = "";                          // Selected unit filter value
+    private string balanceFilter = "";                       // Selected balance filter ("low" or "ok")
+
+    // ── Modal state ──
+    private bool showViewModal = false;                      // Controls view ledger modal visibility
+    private bool showDeleteModal = false;                    // Controls delete confirmation modal visibility
+    private bool showNewStockModal = false;                  // Controls add stock entry modal visibility
+    private StockCardViewModel? selectedCard = null;         // Card currently being viewed
+    private StockCardViewModel? cardToDelete = null;         // Card queued for deletion
+
+    // Loads mock data and runs initial filter on page load
+    protected override void OnInitialized()
+    {
+        LoadMockData();
+        ApplyFilters();
+    }
+
+    // ── Filters ──
+    // Filters allCards by search term, unit, and balance status; updates displayedCards
+    private void ApplyFilters()
+    {
+        displayedCards = allCards
+            .Where(c =>
+                (string.IsNullOrEmpty(searchTerm) ||
+                 c.Header.ItemName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 c.Header.StockNo.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                 c.Header.PoNumber.Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(unitFilter) ||
+                    c.Header.UnitOfMeasurement.Equals(unitFilter, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrEmpty(balanceFilter) ||
+                    (balanceFilter == "low" && c.CurrentBalance <= c.Header.ReOrderPoint) ||
+                    (balanceFilter == "ok" && c.CurrentBalance > c.Header.ReOrderPoint))
+            )
+            .OrderBy(c => c.Header.ItemName)
+            .ToList();
+    }
+
+    // ── Modal handlers ──
+    private void OpenViewModal(StockCardViewModel card) { selectedCard = card; showViewModal = true; }
+    private void CloseViewModal() { showViewModal = false; selectedCard = null; }
+    private void OpenDeleteModal(StockCardViewModel card) { cardToDelete = card; showDeleteModal = true; }
+    private void CloseDeleteModal() { showDeleteModal = false; cardToDelete = null; }
+    private void OpenNewStockModal() { showNewStockModal = true; }
+    private void CloseNewStockModal() { showNewStockModal = false; }
+
+    // Removes the queued card from the list and refreshes the displayed table
+    private void DoDelete()
+    {
+        if (cardToDelete != null) { allCards.Remove(cardToDelete); ApplyFilters(); }
+        CloseDeleteModal();
+    }
+
+    // Generates a PDF for the selected stock card and triggers a browser download
+    private async Task GenerateStockCardPdf()
+{
+    if (selectedCard == null) return;
+    var generator = new StockCardPdfGenerator();
+    var pdfBytes = generator.GeneratePdf(selectedCard);
+    var base64 = Convert.ToBase64String(pdfBytes);
+    var fileName = $"StockCard_{selectedCard.Header.StockNo}_{DateTime.Now:yyyyMMdd}.pdf";
+    await JS.InvokeVoidAsync("downloadPdfFromBase64", base64, fileName);
+}
+    
+
+    // Returns the CSS badge class based on current balance vs re-order point
+    private static string BalanceBadgeClass(StockCardViewModel c) =>
+        c.CurrentBalance <= c.Header.ReOrderPoint
+            ? "bg-red-100 text-red-800"
+            : "bg-green-100 text-green-800";
+
+    // Populates allCards with sample data for UI testing (replace with DB call later)
+    private void LoadMockData()
+    {
+        allCards = new List<StockCardViewModel>
+        {
+            new()
+            {
+                Header = new StockCardHeader
+                {
+                    Id = 1, ItemName = "Calculator", PoNumber = "P.O # 2020-031",
+                    UnitOfMeasurement = "PCS", StockNo = "SC-001", ReOrderPoint = 5
+                },
+                Entries = new List<StockCardEntry>
+                {
+                    new() { Date = new DateTime(2021,6,18),  Reference = "",          ReceiptQty = 7,  IssueQty = 0, IssuedTo = "",                  BalanceQty = 7,  Price = 315.00m },
+                    new() { Date = new DateTime(2021,6,24),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Kimberly Gendang",   BalanceQty = 6,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,25),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Victoria Pasaje",    BalanceQty = 5,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,29),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Marilyn Lagorra",    BalanceQty = 4,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,29),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Maria Teresa Amion", BalanceQty = 3,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,29),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Bernadette G.",      BalanceQty = 2,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,29),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Sheila Tampus",      BalanceQty = 1,  Price = 0 },
+                    new() { Date = new DateTime(2021,6,29),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Imelda Lagulao",     BalanceQty = 0,  Price = 0 },
+                    new() { Date = new DateTime(2021,7,1),   Reference = "2021-080A", ReceiptQty = 10, IssueQty = 0, IssuedTo = "",                  BalanceQty = 10, Price = 300.00m },
+                    new() { Date = new DateTime(2021,7,1),   Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Charry Dinopol",     BalanceQty = 9,  Price = 0 },
+                    new() { Date = new DateTime(2021,7,13),  Reference = "",          ReceiptQty = 0,  IssueQty = 1, IssuedTo = "Jelissa Bautista",   BalanceQty = 8,  Price = 0 },
+                }
+            },
+            new()
+            {
+                Header = new StockCardHeader
+                {
+                    Id = 2, ItemName = "Bondpaper, Long, 70gsm", PoNumber = "P.O # 2021-015",
+                    UnitOfMeasurement = "REAM", StockNo = "SC-002", ReOrderPoint = 10
+                },
+                Entries = new List<StockCardEntry>
+                {
+                    new() { Date = new DateTime(2024,1,5),  Reference = "2024-001", ReceiptQty = 50, IssueQty = 0, IssuedTo = "",               BalanceQty = 50, Price = 250.00m },
+                    new() { Date = new DateTime(2024,1,10), Reference = "",          ReceiptQty = 0,  IssueQty = 8, IssuedTo = "ICT Unit",       BalanceQty = 42, Price = 0 },
+                    new() { Date = new DateTime(2024,2,3),  Reference = "",          ReceiptQty = 0,  IssueQty = 5, IssuedTo = "Accounting Div", BalanceQty = 37, Price = 0 },
+                }
+            },
+            new()
+            {
+                Header = new StockCardHeader
+                {
+                    Id = 3, ItemName = "Permanent Marker, Black", PoNumber = "P.O # 2022-008",
+                    UnitOfMeasurement = "BOX", StockNo = "SC-003", ReOrderPoint = 3
+                },
+                Entries = new List<StockCardEntry>
+                {
+                    new() { Date = new DateTime(2022,3,1),  Reference = "2022-008", ReceiptQty = 5, IssueQty = 0, IssuedTo = "",          BalanceQty = 5, Price = 120.00m },
+                    new() { Date = new DateTime(2022,3,15), Reference = "",          ReceiptQty = 0, IssueQty = 1, IssuedTo = "SGOD Unit", BalanceQty = 4, Price = 0 },
+                    new() { Date = new DateTime(2022,4,2),  Reference = "",          ReceiptQty = 0, IssueQty = 1, IssuedTo = "CID Unit",  BalanceQty = 3, Price = 0 },
+                    new() { Date = new DateTime(2022,5,10), Reference = "",          ReceiptQty = 0, IssueQty = 1, IssuedTo = "ICT Unit",  BalanceQty = 2, Price = 0 },
+                }
+            }
+        };
+    }
+}

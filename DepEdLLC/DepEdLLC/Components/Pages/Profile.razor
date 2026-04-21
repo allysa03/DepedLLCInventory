@@ -1,0 +1,194 @@
+@page "/Profile"
+@using DepEdLLC.Models
+@inject DepEdLLC.Services.UserService UserService
+@inject NavigationManager Navigation
+@using System.Security.Cryptography;
+@using System.Text;
+
+<PageTitle>User Profile</PageTitle>
+
+@if (CurrentUser == null)
+{
+    <div class="flex justify-center items-center min-h-screen">
+        <p class="text-gray-500 text-lg">Loading profile...</p>
+    </div>
+}
+else
+{
+    <div class="p-4 md:p-6 w-full bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen flex justify-center">
+        <div class="bg-white rounded-2xl shadow-lg w-full max-w-4xl p-8 relative flex flex-col gap-6">
+
+            <!-- Header with buttons top-right -->
+            <div class="flex items-start justify-between mb-8">
+                <div class="flex items-center gap-6">
+                    <div class="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center text-3xl font-bold text-gray-600">
+                          @GetInitials(CurrentUser.FirstName, CurrentUser.LastName) 
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-800">@CurrentUser.FirstName @CurrentUser.LastName</h1>
+                        <p class="text-gray-500">@CurrentUser.EmailAddress</p>
+                        <span class="mt-1 inline-block bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded">
+                            @CurrentUser.RoleName
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-2">
+                    <button class="bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
+                            @onclick="() => showChangePasswordModal = true">
+                        <span class="bi bi-key-fill"></span> Change Password
+                    </button>
+                </div>
+            </div>
+
+            <!-- User Info Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Employee ID</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.EmployeeID</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">First Name</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.FirstName</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Middle Name</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.MiddleName</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Last Name</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.LastName</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Email Address</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.EmailAddress</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Mobile No.</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.ContactNumber</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Position</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.Position</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Office Designation</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.OfficeName</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Role</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.RoleName</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Account Status</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.Status</p>
+                </div>
+                <div>
+                    <label class="text-gray-400 text-sm font-medium">Date Hired</label>
+                    <p class="text-gray-800 font-semibold">@CurrentUser.DateHired?.ToString("MMM dd, yyyy")</p>
+                </div>
+            </div>
+
+            <!-- Back Button -->
+            <div class="mt-4 flex justify-end">
+                <button class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold px-4 py-2 rounded-lg transition-colors"
+                        @onclick="GoBack">
+                    Back
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- Change Password Modal -->
+@if (showChangePasswordModal)
+{
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-lg w-full max-w-md p-6 relative">
+            <h2 class="text-xl font-bold mb-4">Change Password</h2>
+            <div class="flex flex-col gap-4">
+                <div>
+                    <label class="text-gray-500 text-sm">Current Password</label>
+                    <input type="password" class="border rounded w-full px-3 py-2" @bind="CurrentPassword" />
+                </div>
+                <div>
+                    <label class="text-gray-500 text-sm">New Password</label>
+                    <input type="password" class="border rounded w-full px-3 py-2" @bind="NewPassword" />
+                </div>
+                <div>
+                    <label class="text-gray-500 text-sm">Confirm New Password</label>
+                    <input type="password" class="border rounded w-full px-3 py-2" @bind="ConfirmPassword" />
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+                <button class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded" @onclick="() => showChangePasswordModal = false">Cancel</button>
+                <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded" @onclick="ChangePassword">Save</button>
+            </div>
+        </div>
+    </div>
+}
+}
+
+@code {
+    private UserProfileDapper? CurrentUser;
+    private bool showChangePasswordModal = false;
+
+    private string CurrentPassword = "";
+    private string NewPassword = "";
+    private string ConfirmPassword = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (SessionData.UserID > 0)
+        {
+            CurrentUser = await UserService.GetUserWithDetailsAsync(SessionData.UserID);
+        }
+    }
+
+    private void GoBack() => Navigation.NavigateTo("/");
+
+    private string GetInitials(string firstName, string lastName)
+    {
+        var initials = "";
+        if (!string.IsNullOrWhiteSpace(firstName)) initials += firstName[0];
+        if (!string.IsNullOrWhiteSpace(lastName)) initials += lastName[0];
+        return initials.ToUpper();
+    }
+
+    
+
+    private async Task ChangePassword()
+{
+    if (NewPassword != ConfirmPassword) return;
+
+    if (CurrentUser != null)
+    {
+        var userEntity = await UserService.GetUserEntityByIdAsync(CurrentUser.UserId);
+        if (userEntity != null)
+        {
+            // Create MD5 hash
+            using (var md5 = MD5.Create())
+            {
+                byte[] inputBytes = Encoding.UTF8.GetBytes(NewPassword);
+                byte[] hashBytes = md5.ComputeHash(inputBytes);
+
+                // Convert hash to hex string
+                var sb = new StringBuilder();
+                foreach (var b in hashBytes)
+                {
+                    sb.Append(b.ToString("x2"));
+                }
+
+                userEntity.Password = sb.ToString();
+            }
+
+            await UserService.UpdateUserAsync(userEntity);
+
+            CurrentPassword = NewPassword = ConfirmPassword = "";
+            showChangePasswordModal = false;
+        }
+    }
+}
+}

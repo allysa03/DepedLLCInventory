@@ -1,0 +1,256 @@
+@page "/useful-links"
+
+<PageTitle>Useful Links - DepEd Lapu-Lapu</PageTitle>
+
+<div class="useful-links-container">
+    <!-- Header -->
+    <div class="header">
+        <h1 class="header-title">
+            <span class="bi bi-link-45deg"></span>
+            Useful Links
+        </h1>
+        <p class="header-subtitle">
+            Quick access to important DepEd Lapu-Lapu resources and portals
+        </p>
+    </div>
+
+    <!-- Info -->
+    <div class="info-section">
+        <span class="bi bi-info-circle"></span>
+        <span>Click on any card to open the link in a new browser tab</span>
+    </div>
+
+    <!-- Grid -->
+    <div class="links-grid">
+        @foreach (var link in links)
+        {
+            <div class="link-card" @onclick="() => OpenLink(link.Url)">
+                <div class="link-icon">
+                    <span class="bi @link.Icon"></span>
+                </div>
+
+                <div class="link-content">
+                    <h3 class="link-title">@link.Title</h3>
+                    <p class="link-description">@link.Description</p>
+
+                    <div class="link-url">
+                        <span class="bi bi-box-arrow-up-right"></span>
+                        @link.DisplayUrl
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    html {
+        font-size: 16px;
+    }
+
+    .useful-links-container {
+        padding: 1.5rem;
+        max-width: 1300px;
+        margin: 0 auto;
+    }
+
+    /* HEADER CONTAINER */
+    .header {
+        margin-bottom: 0.8rem;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 0.4rem;
+    }
+
+    .header-title {
+        margin: 0;
+      font-size: 1.2rem;
+        font-weight: 700; /* 🔥 make it bold */
+        color: rgb(5, 39, 103);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+        /* ICON (smaller) */
+        .header-title .bi {
+            font-size: 0.95rem;
+        }
+
+    /* SUBTITLE (very small like Office) */
+    .header-subtitle {
+        margin: 0;
+        margin-top: 2px;
+        font-size: 0.7rem;
+        color: #6B7280;
+    }
+
+    /* INFO */
+    .info-section {
+        background: #f8f9fa;
+        border-left: 4px solid rgb(5, 39, 103);
+        padding: 0.9rem 1.2rem;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: #495057;
+        font-size: clamp(0.85rem, 0.9vw, 0.95rem);
+        margin-bottom: 1.5rem;
+    }
+
+    /* GRID (SLIGHTLY BIGGER CARDS) */
+    .links-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 445px));
+        justify-content: start;
+        gap: 1.4rem;
+    }
+
+    /* CARD */
+    .link-card {
+        background: white;
+        border: 1.5px solid #e9ecef;
+        border-radius: 12px;
+        padding: 1.4rem;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        display: flex;
+        gap: 0.9rem;
+        width: 100%;
+        max-width: 360px;
+    }
+
+        .link-card:hover {
+            border-color: rgb(5, 39, 103);
+            box-shadow: 0 8px 16px rgba(5, 39, 103, 0.15);
+            transform: translateY(-3px);
+        }
+
+    /* ICON */
+    .link-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgb(5, 39, 103), rgb(8, 60, 150));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+
+    /* CONTENT */
+    .link-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        min-width: 0;
+    }
+
+    .link-title {
+        margin: 0;
+        font-size: clamp(1.05rem, 1.2vw, 1.4rem);
+        font-weight: 600;
+        color: rgb(5, 39, 103);
+    }
+
+    .link-description {
+        margin: 0;
+        font-size: clamp(0.85rem, 0.95vw, 0.95rem);
+        color: #6c757d;
+        line-height: 1.4;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .link-url {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: clamp(0.8rem, 0.9vw, 0.9rem);
+        color: #495057;
+        margin-top: auto;
+        padding-top: 0.4rem;
+        border-top: 1px solid #f0f0f0;
+        font-family: Consolas, monospace;
+        word-break: break-all;
+    }
+
+        .link-url .bi {
+            color: rgb(5, 39, 103);
+        }
+
+    /* MOBILE */
+    @@media (max-width: 768px) {
+        .useful-links-container {
+            padding: 1rem;
+        }
+
+        .links-grid {
+            justify-content: center;
+        }
+
+        .link-card {
+            max-width: 100%;
+        }
+    }
+</style>
+
+@inject IJSRuntime JSRuntime
+
+@code {
+    private class LinkItem
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Url { get; set; } = "";
+        public string DisplayUrl { get; set; } = "";
+        public string Icon { get; set; } = "";
+    }
+
+    private List<LinkItem> links = new()
+    {
+        new LinkItem
+        {
+            Title = "Division Memorandum",
+            Description = "Access official division memorandums, circulars, and policy documents from DepEd Lapu-Lapu City Division.",
+            Url = "https://depedlapulapu.net.ph/issuances/division-memorandum/",
+            DisplayUrl = "depedlapulapu.net.ph/issuances/division-memorandum",
+            Icon = "bi-file-earmark-text"
+        },
+        new LinkItem
+        {
+            Title = "Unnumbered Memorandum",
+            Description = "View unnumbered memorandums and informal communications from the division office.",
+            Url = "https://depedlapulapu.net.ph/issuances/unnumbered-memorandum/",
+            DisplayUrl = "depedlapulapu.net.ph/issuances/unnumbered-memorandum",
+            Icon = "bi-file-earmark"
+        },
+        new LinkItem
+        {
+            Title = "Division Advisories",
+            Description = "Stay updated with the latest division advisories, announcements, and important notices.",
+            Url = "https://depedlapulapu.net.ph/issuances/division-advisories/",
+            DisplayUrl = "depedlapulapu.net.ph/issuances/division-advisories",
+            Icon = "bi-megaphone"
+        },
+        new LinkItem
+        {
+            Title = "Procurement and Forms",
+            Description = "Download procurement documents, official forms, and templates for division operations.",
+            Url = "https://depedlapulapu.net.ph/procurement-and-forms/",
+            DisplayUrl = "depedlapulapu.net.ph/procurement-and-forms",
+            Icon = "bi-clipboard-check"
+        }
+    };
+
+    private async Task OpenLink(string url)
+    {
+        await JSRuntime.InvokeAsync<object>("open", url, "_blank");
+    }
+}

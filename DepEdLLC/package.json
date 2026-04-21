@@ -1,0 +1,33 @@
+{
+  "name": "depedllc",
+  "version": "1.0.0",
+  "description": "DepEd Lapu-Lapu Division Inventory System",
+  "scripts": {
+    "build:css": "tailwindcss -i ./DepEdLLC/Styles/input.css -o ./DepEdLLC/wwwroot/app.css --minify",
+    "watch:css": "tailwindcss -i ./DepEdLLC/Styles/input.css -o ./DepEdLLC/wwwroot/app.css --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8",
+    "tailwind-scrollbar": "^3.1.0",
+    "tailwindcss": "^3.4.19"
+  },
+  "main": "tailwind.config.js",
+  "dependencies": {
+    "baseline-browser-mapping": "^2.10.0",
+    "browserslist": "^4.28.1",
+    "caniuse-lite": "^1.0.30001774",
+    "electron-to-chromium": "^1.5.302",
+    "escalade": "^3.2.0",
+    "fraction.js": "^5.3.4",
+    "nanoid": "^3.3.11",
+    "node-releases": "^2.0.27",
+    "picocolors": "^1.1.1",
+    "postcss-value-parser": "^4.2.0",
+    "source-map-js": "^1.2.1",
+    "update-browserslist-db": "^1.2.3"
+  }
+}

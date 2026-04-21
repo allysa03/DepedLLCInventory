@@ -1,0 +1,619 @@
+﻿@page "/supply-ledger"
+@using System.Collections.Generic
+@using System.Linq
+@using System
+
+<PageTitle>Supply Ledger Card</PageTitle>
+
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+    <!-- ── Page header ── -->
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">Supply Ledger Card</h1>
+            <p class="text-xs text-gray-500">DepEd Division of Lapu-Lapu City &mdash; Supply &amp; Property Management</p>
+        </div>
+        <button class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 flex items-center gap-1.5 shadow-md hover:shadow-lg"
+                @onclick="OpenWizard">
+            + New Ledger Card
+        </button>
+    </div>
+
+    <!-- ── Toolbar ── ......-->
+    <div class="flex items-center gap-2 mb-4">
+        <div class="relative">
+            <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></span>
+            <input style="width:15rem"
+                   class="pl-8 pr-3 py-1.5 border-2 border-gray-300 rounded-lg text-xs bg-white text-gray-800
+            focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all"
+                   type="text" placeholder="Search by PO number, supplier..."
+                   @bind="searchTerm" @bind:event="oninput" />
+        </div>
+        <div class="flex-1"></div>
+    </div>
+
+    <!-- ── Ledger Table ── -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto max-h-40 overflow-y-auto">
+            <table class="w-full border-collapse text-xs">
+                <thead>
+                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">PO Number</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Supplier</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Account Title</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Items</th>
+                        <th class="px-3 py-2.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Date Created</th>
+                        <th class="px-3 py-2.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @if (!displayedLedgers.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-12">
+                                <div class="flex flex-col items-center justify-center text-gray-400">
+                                    <span class="bi bi-journal-text text-4xl mb-2"></span>
+                                    <p class="text-sm font-medium">No ledger cards found</p>
+                                    <p class="text-xs mt-1">Click <strong>+ New Ledger Card</strong> to create one from a completed PO.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var ledger in displayedLedgers)
+                        {
+                            <tr class="hover:bg-blue-50 hover:shadow-sm transition-all duration-200">
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="font-bold text-[rgb(5,39,103)] font-mono text-xs">@ledger.PoNumber</span>
+                                </td>
+                                <td class="px-3 py-2.5 text-gray-700 border-r border-gray-50">@ledger.Supplier</td>
+                                <td class="px-3 py-2.5 border-r border-gray-50">
+                                    <span class="bg-[#e8edf5] text-[rgb(5,39,103)] px-2 py-0.5 rounded-full text-[10px] font-semibold">@ledger.AccountTitle</span>
+                                </td>
+                                <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                    <strong class="text-gray-800">@ledger.ItemCount</strong>
+                                </td>
+                                <td class="px-3 py-2.5 text-gray-500 border-r border-gray-50">@ledger.DateCreated.ToString("MMM dd, yyyy")</td>
+                                <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button @onclick="() => OpenViewModal(ledger)"
+                                                class="px-2 py-1 bg-blue-500 text-white rounded text-[10px] font-medium hover:bg-blue-600 transition-all duration-200 shadow-sm">
+                                            View
+                                        </button>
+                                        <button @onclick="() => OpenDeleteModal(ledger)"
+                                                class="px-2 py-1 bg-red-500 text-white rounded text-[10px] font-medium hover:bg-red-600 transition-all duration-200 shadow-sm">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center text-xs text-gray-600">
+            <span class="bi bi-info-circle mr-1"></span>
+            <span>Total Ledger Cards: <strong class="text-[rgb(5,39,103)]">@displayedLedgers.Count</strong></span>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     MODAL — New Ledger Card (single step, RisIcsPar style)
+     ══════════════════════════════════════════════════════════════════ -->
+@if (showWizard)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-md overflow-hidden">
+
+            <!-- Header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-journal-plus"></span>
+                    New Supply Ledger Card
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseWizard">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-gray-500 mb-4">Select the Purchase Order to open a ledger card for.</p>
+
+                <!-- PO Select -->
+                <div class="mb-3">
+                    <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Purchase Order *</label>
+                    <select @bind="wizardSelectedPoId" @bind:after="OnPoSelected"
+                            class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all">
+                        <option value="">— Select PO —</option>
+                        @foreach (var po in AvailablePOs)
+                        {
+                            <option value="@po.PoNumber">@po.PoNumber — @po.Supplier</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- PO preview: info strip + items table -->
+                @if (wizardPo != null)
+                {
+                    <div class="mb-3 border border-gray-200 rounded-lg overflow-hidden">
+
+                        <!-- Info strip -->
+                        <div class="px-3 py-2 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">PO Number</span>
+                                <span class="text-xs font-bold text-[rgb(5,39,103)] font-mono">@wizardPo.PoNumber</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Supplier</span>
+                                <span class="text-xs font-semibold text-gray-800">@wizardPo.Supplier</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Date</span>
+                                <span class="text-xs font-semibold text-gray-800">@wizardPo.Date.ToString("MMM dd, yyyy")</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Mode</span>
+                                <span class="text-xs font-semibold text-gray-800">@wizardPo.ModeOfAcquisition</span>
+                            </div>
+                        </div>
+
+                        <!-- Items table -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                        <th class="px-2 py-1.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10 w-6">#</th>
+                                        <th class="px-2 py-1.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Item</th>
+                                        <th class="px-2 py-1.5 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Qty</th>
+                                        <th class="px-2 py-1.5 text-left font-semibold text-[10px] text-white uppercase tracking-wider">Unit</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    @for (int i = 0; i < wizardPo.Items.Count; i++)
+                                    {
+                                        var item = wizardPo.Items[i];
+                                        var idx = i + 1;
+                                        <tr class="@(i % 2 == 0 ? "bg-white" : "bg-gray-50")">
+                                            <td class="px-2 py-1.5 text-center text-gray-400 border-r border-gray-100">@idx</td>
+                                            <td class="px-2 py-1.5 font-semibold text-gray-800 border-r border-gray-100">@item.Name</td>
+                                            <td class="px-2 py-1.5 text-center text-gray-700 border-r border-gray-100">@item.Quantity</td>
+                                            <td class="px-2 py-1.5 text-gray-500">@item.Unit</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+
+                <!-- Account Title Select — shown once a PO is picked -->
+                @if (wizardPo != null)
+                {
+                    <div class="mb-3">
+                        <label class="block mb-1.5 font-semibold text-gray-800 text-xs">Account Title *</label>
+                        <select @bind="wizardSelectedAcctTitle" @bind:after="OnAcctSelected"
+                                class="w-full px-2.5 py-2 border-2 border-gray-300 rounded-lg text-xs focus:outline-none focus:border-[rgb(5,39,103)] focus:ring-2 focus:ring-[rgba(5,39,103,0.1)] transition-all">
+                            <option value="">— Select account title —</option>
+                            @foreach (var a in AccountTitles)
+                            {
+                                <option value="@a.Title">@a.Title — @a.UacsCode</option> // title with uacs code
+                            }
+                        </select> 
+                    </div>
+                }
+
+                @if (wizardErr1)
+                {
+                    <div class="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+                        <span class="bi bi-exclamation-triangle-fill"></span>
+                        Please select a Purchase Order.
+                    </div>
+                }
+
+                @if (wizardErr2)
+                {
+                    <div class="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+                        <span class="bi bi-exclamation-triangle-fill"></span>
+                        Please select an Account Title.
+                    </div>
+                }
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseWizard">
+                        Cancel
+                    </button>
+                    <button class="px-3 py-1.5 bg-[rgb(5,39,103)] text-white rounded-lg text-xs font-semibold hover:bg-[rgb(3,30,80)] transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="WizardFinish">
+                        Create Ledger Card →
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+}
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     MODAL — View Ledger (full transaction history)
+     ══════════════════════════════════════════════════════════════════ -->
+@if (showViewModal && selectedLedger != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+
+            <!-- Header -->
+            <div class="px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)] flex justify-between items-center flex-shrink-0">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    <span class="bi bi-journal-text"></span>
+                    @selectedLedger.PoNumber
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseViewModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <!-- Info strip -->
+            <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200 grid grid-cols-3 gap-4 flex-shrink-0">
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Supplier</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedLedger.Supplier</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Date Created</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedLedger.DateCreated.ToString("MMMM dd, yyyy")</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Items</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedLedger.ItemCount line item(s)</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">Mode</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedLedger.ModeOfAcquisition</span>
+                </div>
+                <div>
+                    <span class="text-[10px] font-semibold text-gray-500 block uppercase tracking-wider">UacsCode</span>
+                    <span class="text-xs text-gray-800 font-semibold">@selectedLedger.UacsCode</span>
+                </div>
+            </div>
+
+            <!-- Items table -->
+            <div class="p-4 bg-gray-50 overflow-y-auto flex-1">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10 w-8">#</th>
+                                    <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Item</th>
+                                    <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Qty</th>
+                                    <th class="px-2 py-2 text-left font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Unit</th>
+                                    @* <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Received</th>
+                                    <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider border-r border-white/10">Issued</th> *@
+                                    @* <th class="px-2 py-2 text-center font-semibold text-[10px] text-white uppercase tracking-wider">Balance</th> *@
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @if (!selectedLedger.Items.Any())
+                                {
+                                    <tr>
+                                        <td colspan="7" class="text-center py-8 text-gray-400 text-xs">No items found.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @for (int i = 0; i < selectedLedger.Items.Count; i++)
+                                    {
+                                        var item = selectedLedger.Items[i];
+                                        var idx = i + 1;
+                                        <tr class="@(i % 2 == 0 ? "bg-white" : "bg-gray-50") hover:bg-blue-50 transition-colors">
+                                            <td class="px-2 py-2 text-center text-gray-400 border-r border-gray-100">@idx</td>
+                                            <td class="px-2 py-2 font-semibold text-gray-800 border-r border-gray-100">@item.Name</td>
+                                            <td class="px-2 py-2 text-center text-gray-700 border-r border-gray-100">@item.Quantity</td>
+                                            <td class="px-2 py-2 text-gray-500 border-r border-gray-100">@item.Unit</td>
+                                            @* <td class="px-2 py-2 text-center border-r border-gray-100">
+                                                <strong class="text-green-700">@item.Received</strong>
+                                            </td>
+                                            <td class="px-2 py-2 text-center border-r border-gray-100">
+                                                <strong class="text-orange-600">@item.Issued</strong>
+                                            </td> *@
+                                            @* <td class="px-2 py-2 text-center">
+                                                <strong class="@(item.Balance <= 0 ? "text-red-600" : "text-[rgb(5,39,103)]")">@item.Balance</strong>
+                                            </td> *@
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end gap-2 flex-shrink-0">
+                <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                        @onclick="CloseViewModal">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     MODAL — Delete Confirmation
+     ══════════════════════════════════════════════════════════════════ -->
+@if (showDeleteModal && ledgerToDelete != null)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-sm overflow-hidden">
+
+            <div class="px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 flex justify-between items-center">
+                <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                    Confirm Delete
+                </h2>
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
+                        @onclick="CloseDeleteModal">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            <div class="p-4">
+                <div class="mb-3 px-3 py-2 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p class="text-xs text-gray-800 m-0">
+                        Are you sure you want to delete ledger card for
+                        <strong class="text-red-600">@ledgerToDelete.PoNumber</strong>?
+                        This action cannot be undone.
+                    </p>
+                </div>
+
+                <div class="flex gap-2 justify-end pt-3 border-t border-gray-200">
+                    <button class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-all duration-300"
+                            @onclick="CloseDeleteModal">
+                        Cancel
+                    </button>
+                    <button class="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition-all duration-300 shadow hover:shadow-md flex items-center gap-1"
+                            @onclick="DoDelete">
+                        <span class="bi bi-trash-fill"></span>
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+@code {
+
+    // ══════════════════════════════════════════
+    //  DATA MODELS
+    // ══════════════════════════════════════════
+
+    public class PurchaseOrder
+    {
+        public string PoNumber { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Supplier { get; set; } = "";
+        public DateTime Date { get; set; }
+        public string ModeOfAcquisition { get; set; } = "";
+        public List<PoItem> Items { get; set; } = new();
+    }
+
+    public class PoItem
+    {
+        public string Name { get; set; } = "";
+        public int Quantity { get; set; }
+        public string Unit { get; set; } = "";
+    }
+
+    public class AccountTitle
+    {
+        public string Title { get; set; } = "";
+        public string UacsCode { get; set; } = "";
+    }
+
+    public class LedgerItem
+    {
+        public string Name { get; set; } = "";
+        public int Quantity { get; set; }
+        public string Unit { get; set; } = "";
+        public int Received { get; set; }
+        public int Issued { get; set; }
+        public int Balance => Received - Issued;
+    }
+
+    public class LedgerCard
+    {
+        public string PoNumber { get; set; } = "";
+        public string Supplier { get; set; } = "";
+        public string AccountTitle { get; set; } = "";
+        public string UacsCode { get; set; } = "";
+        public string ModeOfAcquisition { get; set; } = "";
+        public DateTime DateCreated { get; set; } = DateTime.Now;
+        public List<LedgerItem> Items { get; set; } = new();
+        public int ItemCount => Items.Count;
+    }
+
+    // ══════════════════════════════════════════
+    //  REFERENCE / LOOKUP DATA
+    // ══════════════════════════════════════════
+
+    private readonly List<AccountTitle> AccountTitles = new()
+    {
+        new() { Title = "Office Supplies Expense",  UacsCode = "5-01-03-010" },
+        new() { Title = "ICT Equipment",            UacsCode = "1-07-05-020" },
+        new() { Title = "Furniture and Fixtures",   UacsCode = "1-07-01-010" },
+        new() { Title = "Other Supplies",           UacsCode = "5-01-03-990" },
+        new() { Title = "Semi-Expendable Property", UacsCode = "1-06-01-010" },
+    };
+
+    private readonly List<PurchaseOrder> AvailablePOs = new()
+    {
+        new()
+        {
+            PoNumber = "PO-2026-00142", Description = "Office Supplies",
+            Supplier = "ABC Trading Corp.", Date = new DateTime(2026, 3, 10),
+            ModeOfAcquisition = "Public Bidding",
+            Items = new()
+            {
+                new() { Name = "Spiral Notebook A5",  Quantity = 200, Unit = "pcs"   },
+                new() { Name = "Ballpen 0.5mm",        Quantity = 50,  Unit = "boxes" },
+                new() { Name = "Ink Cartridge 680XL",  Quantity = 30,  Unit = "pcs"   },
+            }
+        },
+        new()
+        {
+            PoNumber = "PO-2026-00098", Description = "ICT Equipment",
+            Supplier = "Tech Solutions PH", Date = new DateTime(2026, 2, 5),
+            ModeOfAcquisition = "Public Bidding",
+            Items = new()
+            {
+                new() { Name = "Laptop 14\"",   Quantity = 10, Unit = "units" },
+                new() { Name = "Wireless Mouse", Quantity = 10, Unit = "units" },
+            }
+        },
+        new()
+        {
+            PoNumber = "PO-2026-00055", Description = "Furniture",
+            Supplier = "Metro Furniture Inc.", Date = new DateTime(2026, 1, 20),
+            ModeOfAcquisition = "Shopping",
+            Items = new()
+            {
+                new() { Name = "Office Chair, Executive",  Quantity = 5, Unit = "units" },
+                new() { Name = "Steel Cabinet, 4-drawer",  Quantity = 2, Unit = "units" },
+            }
+        },
+    };
+
+    // ══════════════════════════════════════════
+    //  PAGE STATE
+    // ══════════════════════════════════════════
+
+    private List<LedgerCard> allLedgers = new();
+    private List<LedgerCard> displayedLedgers = new();
+    private string _searchTerm = "";
+    private string searchTerm
+    {
+        get => _searchTerm;
+        set { _searchTerm = value; ApplyFilters(); }
+    }
+
+    // — Wizard —
+    private bool showWizard = false;
+    private string wizardSelectedPoId = "";
+    private string wizardSelectedAcctTitle = "";
+    private string wizardSelectedAcctCode = "";
+    private PurchaseOrder? wizardPo = null;
+    private bool wizardErr1 = false;
+    private bool wizardErr2 = false;
+
+    // — View —
+    private bool showViewModal = false;
+    private LedgerCard? selectedLedger = null;
+
+    // — Delete —
+    private bool showDeleteModal = false;
+    private LedgerCard? ledgerToDelete = null;
+
+    // ══════════════════════════════════════════
+    //  LIFECYCLE
+    // ══════════════════════════════════════════
+
+    protected override void OnInitialized() => ApplyFilters();
+
+    private void ApplyFilters()
+    {
+        displayedLedgers = allLedgers
+            .Where(l =>
+                string.IsNullOrEmpty(_searchTerm) ||
+                l.PoNumber.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                l.Supplier.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(l => l.DateCreated)
+            .ToList();
+    }
+
+    // ══════════════════════════════════════════
+    //  WIZARD
+    // ══════════════════════════════════════════
+
+    private void OpenWizard()
+    {
+        wizardSelectedPoId = "";
+        wizardSelectedAcctTitle = "";
+        wizardSelectedAcctCode = "";
+        wizardPo = null;
+        wizardErr1 = wizardErr2 = false;
+        showWizard = true;
+    }
+
+    private void CloseWizard() => showWizard = false;
+
+    private void OnPoSelected()
+    {
+        wizardErr1 = false;
+        wizardSelectedAcctTitle = "";
+        wizardSelectedAcctCode = "";
+        wizardPo = string.IsNullOrEmpty(wizardSelectedPoId)
+            ? null
+            : AvailablePOs.FirstOrDefault(p => p.PoNumber == wizardSelectedPoId);
+    }
+
+    private void OnAcctSelected()
+    {
+        wizardErr2 = false;
+        var found = AccountTitles.FirstOrDefault(a => a.Title == wizardSelectedAcctTitle);
+        wizardSelectedAcctCode = found?.UacsCode ?? "";
+    }
+
+    private void WizardFinish()
+    {
+        if (wizardPo == null) { wizardErr1 = true; return; }
+        if (string.IsNullOrEmpty(wizardSelectedAcctTitle)) { wizardErr2 = true; return; }
+
+        allLedgers.Add(new LedgerCard
+        {
+            PoNumber = wizardPo.PoNumber,
+            Supplier = wizardPo.Supplier,
+            AccountTitle = wizardSelectedAcctTitle,
+            UacsCode = wizardSelectedAcctCode,
+            ModeOfAcquisition = wizardPo.ModeOfAcquisition,
+            DateCreated = DateTime.Now,
+            Items = wizardPo.Items.Select(i => new LedgerItem
+            {
+                Name = i.Name,
+                Quantity = i.Quantity,
+                Unit = i.Unit,
+                Received = 0,
+                Issued = 0,
+            }).ToList()
+        });
+
+        ApplyFilters();
+        CloseWizard();
+    }
+
+    // ══════════════════════════════════════════
+    //  VIEW / DELETE
+    // ══════════════════════════════════════════
+
+    private void OpenViewModal(LedgerCard l) { selectedLedger = l; showViewModal = true; }
+    private void CloseViewModal() { showViewModal = false; selectedLedger = null; }
+
+    private void OpenDeleteModal(LedgerCard l) { ledgerToDelete = l; showDeleteModal = true; }
+    private void CloseDeleteModal() { showDeleteModal = false; ledgerToDelete = null; }
+    private void DoDelete()
+    {
+        if (ledgerToDelete != null) { allLedgers.Remove(ledgerToDelete); ApplyFilters(); }
+        CloseDeleteModal();
+    }
+}

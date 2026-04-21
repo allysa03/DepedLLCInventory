@@ -1,0 +1,686 @@
+@page "/procurement/mrf"
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@inject MaterialRequestService MrfService
+@inject PersonnelServices       PersonnelServices
+@inject NavigationManager       Navigation
+
+<PageTitle>My Material Request Forms</PageTitle>
+
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto"
+     @onclick="CloseAllDropdowns">
+
+    @* ── Page header ── *@
+    <div class="mb-4 border-b-2 border-gray-200 pb-3 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)] tracking-tight mb-0.5">
+                Material Request Forms
+            </h1>
+            <p class="text-xs text-gray-500">Your submitted MRF requests</p>
+        </div>
+        <button @onclick="OpenCreateModal"
+                class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold
+                       hover:bg-[rgb(3,30,80)] transition-all flex items-center gap-1.5 shadow-md">
+            <span class="bi bi-plus-lg"></span> Create MRF
+        </button>
+    </div>
+
+    @* ── Toast ── *@
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="mb-3 px-3 py-2 bg-green-100 text-green-800 rounded text-xs
+                    border border-green-200 flex items-center gap-2">
+            <span class="bi bi-check-circle-fill"></span> @successMessage
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="mb-3 px-3 py-2 bg-red-100 text-red-800 rounded text-xs
+                    border border-red-200 flex items-center gap-2">
+            <span class="bi bi-exclamation-triangle-fill"></span> @errorMessage
+        </div>
+    }
+
+    @* ── Toolbar ── *@
+    <div class="mb-3 flex items-center gap-2" @onclick:stopPropagation="true">
+        <div class="relative flex-1 max-w-[448px]">
+            <span class="bi bi-search absolute left-2.5 top-1/2 -translate-y-1/2
+                         text-gray-400 text-xs pointer-events-none"></span>
+            <input type="text"
+                   placeholder="Search MRF number, purpose..."
+                   @bind="searchQuery" @bind:event="oninput"
+                   class="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded text-xs
+                          focus:outline-none focus:border-[rgb(5,39,103)]
+                          focus:ring-2 focus:ring-[rgba(5,39,103,0.1)]" />
+        </div>
+
+        <select @bind="statusFilter"
+                class="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold
+                       text-[rgb(5,39,103)] w-auto focus:outline-none focus:border-[rgb(5,39,103)]
+                       focus:ring-2 focus:ring-[rgba(5,39,103,0.1)]">
+            <option value="All">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="For Approval">For Approval</option>
+            <option value="Approved">Approved</option>
+        </select>
+    </div>
+
+    @* ── MRF Table ── *@
+    <div class="bg-white rounded-lg shadow-md overflow-visible border border-gray-200">
+        @if (FilteredMrfs.Any())
+        {
+            <div class="overflow-visible">
+                <table class="w-full border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                            <th class="px-3 py-2.5 text-left   text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">MRF Number</th>
+                            <th class="px-3 py-2.5 text-left   text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Department</th>
+                            <th class="px-3 py-2.5 text-left   text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Purpose</th>
+                            <th class="px-3 py-2.5 text-left   text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Date Created</th>
+                            <th class="px-3 py-2.5 text-center text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Items</th>
+                            <th class="px-3 py-2.5 text-right  text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Total Est. Cost</th>
+                            <th class="px-3 py-2.5 text-center text-[10px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Status</th>
+                            <th class="px-3 py-2.5 text-center text-[10px] font-semibold text-white uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach (var mrf in FilteredMrfs)
+                        {
+                            <tr class="hover:bg-blue-50 transition-colors">
+
+                                <td class="px-3 py-2.5 font-semibold text-gray-800 border-r border-gray-50">
+                                    @mrf.MRFNumber
+                                </td>
+
+                                <td class="px-3 py-2.5 text-gray-700 border-r border-gray-50">
+                                    @mrf.Department
+                                </td>
+
+                                <td class="px-3 py-2.5 text-gray-700 border-r border-gray-50 max-w-[200px] truncate">
+                                    @mrf.Purpose
+                                </td>
+
+                                <td class="px-3 py-2.5 text-gray-700 border-r border-gray-50">
+                                    @mrf.CreatedAt.ToString("MMM dd, yyyy")
+                                </td>
+
+                                <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                    <span class="inline-flex items-center justify-center min-w-[2rem] px-2 py-1
+                                                 rounded-full bg-gray-100 text-gray-800 font-bold text-[10px]">
+                                        @mrf.ItemCount
+                                    </span>
+                                </td>
+
+                                <td class="px-3 py-2.5 text-right font-semibold text-gray-800 border-r border-gray-50">
+                                    ₱@mrf.TotalAmount.ToString("N2")
+                                </td>
+
+                                <td class="px-3 py-2.5 text-center border-r border-gray-50">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold @GetMrfStatusClass(mrf.Status)">
+                                        @mrf.Status
+                                    </span>
+                                </td>
+
+                                <td class="px-3 py-2.5 text-center" @onclick:stopPropagation="true">
+                                    @if (SessionData.UserRole == "Administrator")
+                                    {
+                                        <div class="dropdown">
+                                            <button class="action-btn"
+                                                    @onclick="() => ToggleDropdown(mrf.MRFNumber)">
+                                                Actions
+                                                <span class="@(openDropdownId == mrf.MRFNumber ? "bi bi-chevron-up" : "bi bi-chevron-down") text-[8px]"></span>
+                                            </button>
+
+                                            <div class="dropdown-menu
+                                                        @(openDropdownId == mrf.MRFNumber ? "show" : "")
+                                                        @(ShouldDropUp(FilteredMrfs.ToList().IndexOf(mrf), FilteredMrfs.Count()) ? "dropup" : "")">
+
+                                                @if (mrf.Status == "Pending")
+                                                {
+                                                    <button class="dropdown-item"
+                                                            @onclick="async () => { ToggleDropdown(string.Empty); await ChangeStatus(mrf.MRFNumber, ForApprovalStatus()); }">
+                                                        <span class="bi bi-send"></span> Submit for Approval
+                                                    </button>
+                                                    <button class="dropdown-item danger"
+                                                            @onclick="async () => { ToggleDropdown(string.Empty); await DeleteMrf(mrf.MRFNumber); }">
+                                                        <span class="bi bi-trash"></span> Delete
+                                                    </button>
+                                                }
+                                                @if (mrf.Status == "For Approval")
+                                                {
+                                                    <button class="dropdown-item success"
+                                                            @onclick="async () => { ToggleDropdown(string.Empty); await ChangeStatus(mrf.MRFNumber, ApprovedStatus()); }">
+                                                        <span class="bi bi-check-lg"></span> Approve
+                                                    </button>
+                                                    <button class="dropdown-item danger"
+                                                            @onclick="async () => { ToggleDropdown(string.Empty); await ChangeStatus(mrf.MRFNumber, PendingStatus()); }">
+                                                        <span class="bi bi-arrow-counterclockwise"></span> Return to Pending
+                                                    </button>
+                                                }
+                                                @if (mrf.Status == "Approved")
+                                                {
+                                                    <span class="dropdown-item text-gray-400 cursor-default italic text-[10px]">
+                                                        Approved — no further actions
+                                                    </span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-[10px] text-gray-400 italic">
+                                            @(mrf.Status == "Pending" ? "Awaiting review"
+                                              : mrf.Status == "For Approval" ? "Under review"
+                                              : "Completed")
+                                        </span>
+                                    }
+                                </td>
+
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 rounded-b-lg
+                        flex items-center justify-between text-xs text-gray-600">
+                <span>
+                    <span class="bi bi-info-circle mr-1"></span>
+                    Total MRFs: <strong class="text-[rgb(5,39,103)]">@MyMrfs.Count</strong>
+                </span>
+                <span>
+                    Total Est. Amount:
+                    <strong class="text-[rgb(5,39,103)]">₱@MyMrfs.Sum(m => m.TotalAmount).ToString("N2")</strong>
+                </span>
+            </div>
+        }
+        else
+        {
+            <div class="px-6 py-12 text-center text-gray-400">
+                <span class="bi bi-inbox text-4xl mb-2 block"></span>
+                <p class="text-sm font-medium">
+                    @if (!string.IsNullOrWhiteSpace(searchQuery))
+                    {
+                        <span>No results for "<strong>@searchQuery</strong>"</span>
+                    }
+                    else
+                    {
+                        <span>No MRFs found. Click <strong>Create MRF</strong> to get started.</span>
+                    }
+                </p>
+            </div>
+        }
+    </div>
+
+</div>
+
+@* ════════════════════════════════════════════════════════════
+   MODAL: Create MRF
+════════════════════════════════════════════════════════════ *@
+@if (showCreateModal)
+{
+    <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-11/12 max-w-5xl flex flex-col"
+             style="height: min(92vh, 860px);">
+
+            @* Modal header *@
+            <div class="flex-shrink-0 px-4 py-3 bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]
+                        rounded-t-xl flex justify-between items-center">
+                <div>
+                    <h2 class="m-0 text-white text-sm font-semibold flex items-center gap-2">
+                        <span class="bi bi-file-earmark-plus"></span> Create Material Request Form
+                    </h2>
+                    <p class="text-[10px] text-blue-200 mt-0.5">Fill in the details and add your requested items below.</p>
+                </div>
+                <button @onclick="CloseCreateModal"
+                        class="w-7 h-7 flex items-center justify-center rounded-lg
+                               bg-white/20 hover:bg-white/30 text-white transition-all">
+                    <span class="bi bi-x-lg text-xs"></span>
+                </button>
+            </div>
+
+            @* Scrollable body *@
+            <div class="flex-1 min-h-0 overflow-y-auto p-4 bg-gray-50 space-y-4">
+
+                @* Header fields *@
+                <div class="bg-white rounded-lg border border-gray-200 p-3 space-y-3">
+                    <h3 class="text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="bi bi-info-circle"></span> MRF Details
+                    </h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+                        @* Department — read-only *@
+                        <div>
+                            <label class="block mb-1 text-[10px] font-bold text-gray-700 uppercase tracking-wider">Department</label>
+                            <input type="text" value="@mrfForm.Department" readonly
+                                   class="w-full px-2.5 py-1.5 border border-gray-200 rounded text-xs
+                                          bg-gray-50 text-gray-500 cursor-not-allowed" />
+                        </div>
+
+                        @* Section / Office *@
+                        <div>
+                            <label class="block mb-1 text-[10px] font-bold text-gray-700 uppercase tracking-wider">
+                                Section / Office <span class="text-red-500">*</span>
+                            </label>
+                            <select @bind="mrfForm.Section"
+                                    class="w-full px-2.5 py-1.5 border-2 border-gray-300 rounded text-xs bg-white
+                                           focus:outline-none focus:border-[rgb(5,39,103)] transition-all">
+                                <option value="0">— Select Section/Office —</option>
+                                @foreach (var o in OfficesDropdown)
+                                {
+                                    <option value="@o.Id">@o.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        @* SAI Number *@
+                        <div>
+                            <label class="block mb-1 text-[10px] font-bold text-gray-700 uppercase tracking-wider">SAI No.</label>
+                            <input type="text" @bind="mrfForm.SAINumber"
+                                   placeholder="e.g. SAI-2025-001"
+                                   class="w-full px-2.5 py-1.5 border-2 border-gray-300 rounded text-xs bg-white
+                                          focus:outline-none focus:border-[rgb(5,39,103)] transition-all" />
+                        </div>
+
+                        @* ALOBS Number *@
+                        <div>
+                            <label class="block mb-1 text-[10px] font-bold text-gray-700 uppercase tracking-wider">ALOBS No.</label>
+                            <input type="text" @bind="mrfForm.ALOBSNumber"
+                                   placeholder="e.g. ALOBS-2025-001"
+                                   class="w-full px-2.5 py-1.5 border-2 border-gray-300 rounded text-xs bg-white
+                                          focus:outline-none focus:border-[rgb(5,39,103)] transition-all" />
+                        </div>
+
+                    </div>
+
+                    @* Purpose *@
+                    <div>
+                        <label class="block mb-1 text-[10px] font-bold text-gray-700 uppercase tracking-wider">
+                            Purpose <span class="text-red-500">*</span>
+                        </label>
+                        <textarea @bind="mrfForm.Purpose" rows="2"
+                                  placeholder="Describe the purpose of this request..."
+                                  class="w-full px-2.5 py-1.5 border-2 border-gray-300 rounded text-xs bg-white
+                                         focus:outline-none focus:border-[rgb(5,39,103)] transition-all resize-none" />
+                    </div>
+
+                    @* Requested By *@
+                    <div class="p-2.5 bg-blue-50 rounded border border-blue-200">
+                        <label class="block mb-1 text-[9px] font-bold text-blue-700 uppercase tracking-wider">
+                            Requested By <span class="text-red-500">*</span>
+                        </label>
+
+                        <select @bind="selectedRequesterId"
+                                class="w-full px-2.5 py-1.5 border-2 border-blue-200 rounded text-xs bg-white
+                                       focus:outline-none focus:border-[rgb(5,39,103)] transition-all">
+                            <option value="0">— Select Personnel —</option>
+                            @foreach (var p in RequestersDropdown)
+                            {
+                                <option value="@p.Id">@p.FullName</option>
+                            }
+                        </select>
+
+                        @if (SelectedRequester is not null)
+                        {
+                            <p class="text-[10px] text-gray-600 mt-1">@SelectedRequester.Position</p>
+                        }
+                    </div>
+                </div>
+
+                @* Items Table *@
+                <div class="bg-white rounded-lg border border-gray-200 p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-[10px] font-bold text-[rgb(5,39,103)] uppercase tracking-wider flex items-center gap-1.5">
+                            <span class="bi bi-list-ul"></span> Items
+                        </h3>
+                        <button @onclick="AddRow"
+                                class="px-2.5 py-1.5 bg-[rgb(5,39,103)] text-white rounded text-[10px]
+                                       font-semibold hover:bg-[rgb(3,30,80)] transition-all flex items-center gap-1">
+                            <span class="bi bi-plus-lg"></span> Add Row
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs min-w-[860px]">
+                            <thead>
+                                <tr class="bg-gradient-to-r from-[rgb(5,39,103)] to-[rgb(3,30,80)]">
+                                    <th class="px-2 py-2 text-left   text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[130px]">Item Title</th>
+                                    <th class="px-2 py-2 text-left   text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10">Description</th>
+                                    <th class="px-2 py-2 text-center text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[64px]">Qty</th>
+                                    <th class="px-2 py-2 text-center text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[88px]">Unit</th>
+                                    <th class="px-2 py-2 text-right  text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[105px]">Est. Unit Cost</th>
+                                    <th class="px-2 py-2 text-left   text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[95px]">Stock No.</th>
+                                    <th class="px-2 py-2 text-right  text-[9px] font-semibold text-white uppercase tracking-wider border-r border-white/10 w-[100px]">Est. Cost</th>
+                                    <th class="px-2 py-2 w-[44px]"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @foreach (var item in mrfForm.Items)
+                                {
+                                    <tr class="hover:bg-blue-50 transition-colors">
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <input type="text" @bind="item.ItemTitle" placeholder="Item name"
+                                                   class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                          focus:outline-none focus:border-[rgb(5,39,103)]" />
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <input type="text" @bind="item.Description" placeholder="Specifications"
+                                                   class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                          focus:outline-none focus:border-[rgb(5,39,103)]" />
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <input type="number" min="1" @bind="item.Quantity"
+                                                   class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                          text-center focus:outline-none focus:border-[rgb(5,39,103)]" />
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <select @bind="item.Unit"
+                                                    class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                           focus:outline-none focus:border-[rgb(5,39,103)]">
+                                                @foreach (var u in UnitsDropdown)
+                                                {
+                                                    <option value="@u.Id">@u.Name</option>
+                                                }
+                                            </select>
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <input type="number" min="0" step="0.01" @bind="item.EstUnitCost"
+                                                   class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                          text-right focus:outline-none focus:border-[rgb(5,39,103)]" />
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100">
+                                            <input type="text" @bind="item.StockNumber" placeholder="STK-001"
+                                                   class="w-full px-2 py-1 border border-gray-300 rounded text-[10px] bg-white
+                                                          focus:outline-none focus:border-[rgb(5,39,103)]" />
+                                        </td>
+
+                                        @* Est. Cost — auto-calculated, read-only *@
+                                        <td class="px-1.5 py-1.5 border-r border-gray-100 text-right font-semibold text-[rgb(5,39,103)] text-[10px]">
+                                            ₱@item.EstCost.ToString("N2")
+                                        </td>
+
+                                        <td class="px-1.5 py-1.5 text-center">
+                                            <button @onclick="() => RemoveRow(item)"
+                                                    disabled="@(mrfForm.Items.Count <= 1)"
+                                                    class="w-6 h-6 flex items-center justify-center rounded mx-auto
+                                                           @(mrfForm.Items.Count <= 1
+                                                               ? "text-gray-300 cursor-not-allowed"
+                                                               : "text-red-500 hover:bg-red-50 hover:text-red-700")
+                                                           transition-all">
+                                                <span class="bi bi-trash text-[10px]"></span>
+                                            </button>
+                                        </td>
+
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-blue-50 border-t-2 border-[rgb(5,39,103)]">
+                                    <td colspan="6" class="px-3 py-2 text-right text-[10px] font-bold text-[rgb(5,39,103)] uppercase">
+                                        Grand Total Estimated Cost
+                                    </td>
+                                    <td class="px-2 py-2 text-right font-bold text-[rgb(5,39,103)] text-[10px]">
+                                        ₱@mrfForm.Items.Sum(i => i.EstCost).ToString("N2")
+                                    </td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            @* Modal footer *@
+            <div class="flex-shrink-0 px-4 py-3 bg-white border-t border-gray-200 rounded-b-xl
+                        flex items-center justify-between">
+                <span class="text-[10px] text-gray-500">
+                    <span class="bi bi-info-circle mr-1"></span>
+                    @mrfForm.Items.Count item@(mrfForm.Items.Count == 1 ? "" : "s") —
+                    Total: <strong class="text-[rgb(5,39,103)]">₱@mrfForm.Items.Sum(i => i.EstCost).ToString("N2")</strong>
+                </span>
+                <div class="flex gap-2">
+                    <button @onclick="CloseCreateModal"
+                            class="px-3 py-1.5 bg-white text-gray-700 border-2 border-gray-300 rounded-lg
+                                   text-xs font-semibold hover:bg-gray-50 transition-all">
+                        Cancel
+                    </button>
+                    <button @onclick="SubmitMrf" disabled="@isSaving"
+                            class="px-3 py-1.5 text-white rounded-lg text-xs font-semibold transition-all shadow
+                                   flex items-center gap-1.5
+                                   @(isSaving ? "bg-gray-300 cursor-not-allowed" : "bg-[rgb(5,39,103)] hover:bg-[rgb(3,30,80)]")">
+                        @if (isSaving)
+                        {
+                            <span class="bi bi-hourglass-split"></span>
+                            <span>Submitting...</span>
+                        }
+                        else
+                        {
+                            <span class="bi bi-send"></span>
+                            <span>Submit MRF</span>
+                        }
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+}
+
+@* ════════════ STYLES (matches PurchaseRequest.razor exactly) ════════════ *@
+<style>
+    .dropdown { position: relative; display: inline-block; }
+
+    .action-btn {
+        background: none; border: none; color: rgb(5,39,103);
+        cursor: pointer; font-size: 0.7rem; padding: 0.35rem 0.65rem;
+        font-weight: 600; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 0.3rem;
+        transition: color 0.15s ease;
+    }
+    .action-btn:hover { color: rgb(3,30,80); text-decoration: underline; }
+
+    .dropdown-menu {
+        position: absolute; top: 100%; right: 0; background: white;
+        border: 1px solid #e5e7eb; border-radius: 6px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.12); min-width: 175px;
+        z-index: 1000; display: none; margin-top: 0.25rem;
+    }
+    .dropdown-menu.dropup { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 0.25rem; }
+    .dropdown-menu.show   { display: block; }
+
+    .dropdown-item {
+        width: 100%; padding: 0.45rem 0.75rem; border: none;
+        background: white; text-align: left; cursor: pointer;
+        font-size: 0.7rem; display: flex; align-items: center; gap: 0.4rem;
+        color: #2c3e50; font-weight: 400; border-top: 0.5px solid #f3f4f6;
+        transition: background-color 0.15s ease;
+    }
+    .dropdown-item:first-child { border-top: none; border-radius: 6px 6px 0 0; }
+    .dropdown-item:last-child  { border-radius: 0 0 6px 6px; }
+    .dropdown-item:hover       { background-color: #f3f4f6; }
+    .dropdown-item.danger      { color: #ef4444; }
+    .dropdown-item.danger:hover  { background-color: #fee2e2; }
+    .dropdown-item.success     { color: #16a34a; }
+    .dropdown-item.success:hover { background-color: #dcfce7; }
+</style>
+
+@code {
+
+    // ── MRF list state ────────────────────────────────────────────
+    private List<MrfListView> MyMrfs  = new();
+    private string openDropdownId     = string.Empty;
+    private string statusFilter       = "All";
+    private string searchQuery        = string.Empty;
+    private string? successMessage;
+    private string? errorMessage;
+
+    private IEnumerable<MrfListView> FilteredMrfs =>
+        MyMrfs
+            .Where(m => statusFilter == "All" || m.Status == statusFilter)
+            .Where(m => string.IsNullOrWhiteSpace(searchQuery) ||
+                        m.MRFNumber.Contains(searchQuery,  StringComparison.OrdinalIgnoreCase) ||
+                        m.Purpose.Contains(searchQuery,    StringComparison.OrdinalIgnoreCase) ||
+                        m.Department.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+
+    // ── Create modal state ────────────────────────────────────────
+    private bool       showCreateModal = false;
+    private bool       isSaving        = false;
+    private NewMrfForm mrfForm         = new();
+
+    // ── Supporting dropdowns ──────────────────────────────────────
+    private List<OfficeDropdownDapper> OfficesDropdown = new();
+    private List<UnitDropdownDapper> UnitsDropdown = new();
+    private List<PersonnelDropdownDapper> RequestersDropdown = new();
+
+    private int selectedRequesterId = 0;
+
+    private PersonnelDropdownDapper? SelectedRequester =>
+        RequestersDropdown.FirstOrDefault(p => p.Id == selectedRequesterId);
+
+    // ── Init ──────────────────────────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        OfficesDropdown = await PersonnelServices.GetOfficesDropdownAsync();
+        UnitsDropdown = await MrfService.GetUnitsDropdownAsync();
+        RequestersDropdown = await MrfService.GetPersonnelDropdownAsync();
+
+        var me = RequestersDropdown.FirstOrDefault(p => p.accountID == SessionData.UserId)
+              ?? RequestersDropdown.FirstOrDefault(p => p.Id == SessionData.UserNameId);
+
+        selectedRequesterId = me?.Id ?? 0;
+
+        MyMrfs = SessionData.UserRole == "Administrator"
+            ? await MrfService.GetAllMrfsAsync()
+            : await MrfService.GetMrfsByUserAsync(SessionData.UserId);
+    }
+
+    // ── Modal helpers ─────────────────────────────────────────────
+    private void OpenCreateModal()
+    {
+        mrfForm = new NewMrfForm();
+        if (SessionData.UserOfficeId > 0)
+            mrfForm.Section = SessionData.UserOfficeId;
+        showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        showCreateModal = false;
+        mrfForm         = new NewMrfForm();
+    }
+
+    // ── Items table ───────────────────────────────────────────────
+    private void AddRow() => mrfForm.Items.Add(new NewMrfItem());
+    private void RemoveRow(NewMrfItem item)
+    {
+        if (mrfForm.Items.Count > 1)
+            mrfForm.Items.Remove(item);
+    }
+
+    // ── Submit ────────────────────────────────────────────────────
+    private async Task SubmitMrf()
+    {
+        if (mrfForm.Section == 0)
+        { await ShowErrorAsync("Please select a Section/Office."); return; }
+
+        if (string.IsNullOrWhiteSpace(mrfForm.Purpose))
+        { await ShowErrorAsync("Purpose is required."); return; }
+
+        if (mrfForm.Items.Any(i => string.IsNullOrWhiteSpace(i.ItemTitle)))
+        { await ShowErrorAsync("All items must have an Item Title."); return; }
+
+        if (mrfForm.Items.Any(i => string.IsNullOrWhiteSpace(i.Description)))
+        { await ShowErrorAsync("All items must have a Description."); return; }
+
+        if (mrfForm.Items.Any(i => i.Quantity < 1))
+        { await ShowErrorAsync("Quantity must be at least 1 for all items."); return; }
+
+        isSaving = true;
+        try
+        {
+            await MrfService.CreateMrfAsync(
+                mrfForm,
+                requestedById:          SessionData.UserId,
+                requestedByName:        SessionData.UserNameId,
+                requestedByDesignation: SessionData.UserOfficeId);
+
+            MyMrfs = SessionData.UserRole == "Administrator"
+                ? await MrfService.GetAllMrfsAsync()
+                : await MrfService.GetMrfsByUserAsync(SessionData.UserId);
+
+            CloseCreateModal();
+            await ShowSuccessAsync("MRF submitted successfully!");
+        }
+        catch (Exception ex)
+        {
+            await ShowErrorAsync($"Error: {ex.Message}");
+        }
+        finally { isSaving = false; }
+    }
+
+    // ── Status actions (Admin) ────────────────────────────────────
+    private void ToggleDropdown(string mrfNumber)
+        => openDropdownId = openDropdownId == mrfNumber ? string.Empty : mrfNumber;
+
+    private void CloseAllDropdowns() => openDropdownId = string.Empty;
+
+    private bool ShouldDropUp(int index, int total) => total - index <= 2;
+
+    private async Task ChangeStatus(string mrfNumber, string newStatus)
+    {
+        await MrfService.UpdateMrfStatusAsync(mrfNumber, newStatus);
+        MyMrfs = SessionData.UserRole == "Administrator"
+            ? await MrfService.GetAllMrfsAsync()
+            : await MrfService.GetMrfsByUserAsync(SessionData.UserId);
+        await ShowSuccessAsync($"{mrfNumber} updated to {newStatus}.");
+    }
+
+    private async Task DeleteMrf(string mrfNumber)
+    {
+        await MrfService.DeleteMrfAsync(mrfNumber);
+        MyMrfs = SessionData.UserRole == "Administrator"
+            ? await MrfService.GetAllMrfsAsync()
+            : await MrfService.GetMrfsByUserAsync(SessionData.UserId);
+        await ShowSuccessAsync($"{mrfNumber} deleted.");
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────
+    private string GetMrfStatusClass(string status) => status switch
+    {
+        "Approved"     => "bg-green-100 text-green-800",
+        "For Approval" => "bg-blue-100 text-blue-800",
+        "Pending"      => "bg-yellow-100 text-yellow-800",
+        _              => "bg-gray-100 text-gray-600"
+    };
+
+    // ── Status string helpers ─────────────────────────────────────
+    private string ForApprovalStatus() => "For Approval";
+    private string ApprovedStatus() => "Approved";
+    private string PendingStatus() => "Pending";
+
+    private async Task ShowSuccessAsync(string msg)
+    {
+        successMessage = msg; errorMessage = null;
+        StateHasChanged();
+        await Task.Delay(2500);
+        successMessage = null;
+        StateHasChanged();
+    }
+
+    private async Task ShowErrorAsync(string msg)
+    {
+        errorMessage = msg; successMessage = null;
+        StateHasChanged();
+        await Task.Delay(3000);
+        errorMessage = null;
+        StateHasChanged();
+    }
+}

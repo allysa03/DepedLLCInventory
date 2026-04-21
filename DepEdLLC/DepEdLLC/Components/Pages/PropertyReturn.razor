@@ -1,0 +1,554 @@
+@page "/counter/property-return"
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@using Microsoft.Maui.Storage;
+@using Microsoft.Maui.ApplicationModel;
+@inject PropertyReturnService propertyReturnService
+@inject OfficeServices OfficeService
+@inject PersonnelServices PersonnelService
+
+<PageTitle>Property Return</PageTitle>
+
+<div class="p-4 bg-gray-50 min-h-screen max-w-[1920px] mx-auto">
+
+    <!-- HEADER -->
+    <div class="flex justify-between items-center mb-4">
+        <div>
+            <h1 class="text-xl font-bold text-[rgb(5,39,103)]">Property Return</h1>
+            <p class="text-xs text-gray-500">
+                DepEd Division of Lapu-Lapu City — Supply & Property Management
+            </p>
+        </div>
+
+        <button class="px-3 py-2 bg-[rgb(5,39,103)] text-white rounded text-xs font-semibold"
+                @onclick="OpenModal">
+            + Process Return
+        </button>
+    </div>
+
+    <!-- TABLE -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden border">
+
+        <table class="w-full text-xs">
+
+            <thead class="bg-[rgb(5,39,103)] text-white">
+                <tr>
+                    <th class="p-3 text-left">Personnel</th>
+                    <th class="p-3 text-left">Office</th>
+                    <th class="p-3 text-left">Item</th>
+                    <th class="p-3 text-left">ICS/PAR No.</th>
+                    <th class="p-3 text-center">Status</th>
+                    <th class="p-3 text-center">Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var item in propertyReturns)
+                {
+                    <tr class="hover:bg-blue-100 cursor-pointer"
+                        @onclick="() => ViewReturn(item)">
+
+                        <td class="p-3">@item.EmployeeName</td>
+                        <td class="p-3">@item.Office</td>
+                        <td class="p-3">@item.Items?.FirstOrDefault()?.Description</td>
+                        <td class="p-3">@item.Items?.FirstOrDefault()?.ICSNumber</td>
+                        <td class="p-3 text-center">@item.Status</td>
+
+                        <td class="p-3 flex gap-2 justify-center">
+
+                            <button class="px-2 py-1 bg-blue-500 text-white rounded text-[10px]"
+                                    @onclick:stopPropagation="true"
+                                    @onclick="() => EditReturn(item)">
+                                Edit
+                            </button>
+
+                            <button class="px-2 py-1 bg-red-500 text-white rounded text-[10px]"
+                                    @onclick:stopPropagation="true"
+                                    @onclick="() => OpenDeleteModal(item)">
+                                Delete
+                            </button>
+
+                        </td>
+
+                    </tr>
+                }
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- MODAL -->
+@if (showModal)
+{
+    <div class="fixed inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">
+
+        <div class="bg-white rounded-xl w-[900px] max-h-[90vh] overflow-y-auto shadow-xl border">
+
+            <!-- HEADER -->
+            <div class="bg-[rgb(5,39,103)] text-white px-6 py-3 flex justify-between items-center sticky top-0">
+                <h2 class="text-sm font-semibold">
+                    @(isViewMode ? "View Property Return" : "Process Property Return")
+                </h2>
+
+                <button class="text-lg" @onclick="CloseModal">✕</button>
+            </div>
+
+            <!-- BODY -->
+            <div class="p-6 space-y-5 text-xs">
+
+                <h4 class="font-semibold text-[rgb(5,39,103)]">Personnel Information</h4>
+
+                <div class="grid grid-cols-3 gap-3">
+
+                    <div>
+                        <label>Personnel</label>
+
+                        @if (isViewMode)
+                        {
+                            <!-- VIEW MODE: Show only the name -->
+                            <input class="w-full border rounded px-2 py-2 bg-gray-100"
+                                   value="@selectedPersonnelName"
+                                   readonly />
+                        }
+                        else
+                        {
+                            <!-- EDIT MODE: Show dropdown -->
+                              <select class="w-full border rounded px-2 py-2"
+                                    @bind="selectedPersonnelId"
+                                    @bind:after="OnPersonnelChanged">
+
+                                <option value="">Select Personnel</option>
+
+                                @foreach (var person in personnelList)
+                                {
+                                    <option value="@person.PersonnelId">
+                                        @person.FullName
+                                    </option>
+                                }
+                            </select>
+                            }
+                    </div>
+
+                    <div>
+                        <label>Office</label>
+                        <input class="w-full border rounded px-2 py-2"
+                               @bind="newReturn.Office"
+                               readonly />
+                    </div>
+
+                    <div>
+                        <label>Contact</label>
+                        <input class="w-full border rounded px-2 py-2"
+                               @bind="newReturn.Contact"
+                               readonly />
+                    </div>
+
+                </div>
+
+                <div>
+                    <label>Purpose</label>
+                    <input class="w-full border rounded px-2 py-2"
+                           @bind="newReturn.Purpose"
+                           readonly="@isViewMode" />
+                </div>
+
+                <h4 class="p-2 font-semibold  text-[rgb(5,39,103)]">
+                    Property Details
+                </h4>
+
+                <div class="border rounded-lg overflow-hidden">
+
+                    <table class="w-full text-xs">
+
+                        <thead class="bg-[rgb(5,39,103)] text-white">
+                            <tr>
+                                <th class="p-2 text-left">Type</th>
+                                <th class="p-2 text-left">Description</th>
+                                <th class="p-2 text-left">Qty</th>
+                                <th class="p-2 text-left">Unit</th>
+                                <th class="p-2 text-left">Cost</th>
+                                <th class="p-2 text-left">ICS No.</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @if (newReturn.Items != null && newReturn.Items.Any())
+                            {
+                                @foreach (var item in newReturn.Items)
+                                {
+                                    <tr class="border-t">
+
+                                        <td class="p-2">
+                                            <input class="w-full "
+                                                   @bind="item.EquipmentType"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                        <td class="p-2">
+                                            <input class="w-full "
+                                                   @bind="item.Description"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                        <td class="p-2 text-center">
+                                            <input type="number"
+                                                   class="w-full "
+                                                   @bind="item.Qty"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                        <td class="p-2">
+                                            <input class="w-full "
+                                                   @bind="item.Unit"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                        <td class="p-2">
+                                            <input type="number"
+                                                   class="w-full "
+                                                   @bind="item.UnitCost"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                        <td class="p-2">
+                                            <input class="w-full "
+                                                   @bind="item.ICSNumber"
+                                                   readonly="@isViewMode" />
+                                        </td>
+
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center p-4 text-gray-400">
+                                        No items loaded
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="flex justify-end gap-3 p-4 border-t sticky bottom-0 bg-white">
+                @if (!isViewMode)
+                {
+                <button class="px-4 py-2 border rounded"
+                        @onclick="CloseModal">
+                    Cancel
+                </button>
+                }
+                @if (isViewMode)
+                {
+                    <button class="px-4 py-2 bg-green-600 text-white rounded"
+                            @onclick="OpenApprovalModal">
+                        Generate PDF
+                    </button>
+                }
+                @if (!isViewMode)
+                {
+                    <button class="px-4 py-2 bg-[rgb(5,39,103)] text-white rounded"
+                            @onclick="SubmitReturn">
+                        Submit
+                    </button>
+                }
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+<!-- Approval Modal -->
+@if (showApprovalModal)
+{
+    <div class="fixed inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm z-50">
+
+        <div class="bg-white rounded-xl w-[420px] shadow-2xl border overflow-hidden">
+
+            <!-- HEADER -->
+            <div class="bg-[rgb(5,39,103)] text-white px-6 py-3 flex justify-between items-center">
+                <h2 class="text-sm font-semibold">Approval Details</h2>
+
+                <button class="text-white text-lg" @onclick="CloseApprovalModal">✕</button>
+            </div>
+
+            <!-- BODY -->
+            <div class="p-6 space-y-4 text-xs">
+
+                <!-- Approved By -->
+                <div>
+                    <label class="block mb-1 text-gray-600 font-medium">Approved By</label>
+                    <input class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           @bind="newReturn.ApprovedBy" />
+                </div>
+
+                <div>
+                    <label class="block mb-1 text-gray-600 font-medium">Approved Date</label>
+                    <input type="date"
+                           class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           @bind="newReturn.ApprovedDate" />
+                </div>
+
+                <!-- Received By -->
+                <div>
+                    <label class="block mb-1 text-gray-600 font-medium">Received By</label>
+                    <input class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           @bind="newReturn.ReceivedBy" />
+                </div>
+
+              
+                <div>
+                    <label class="block mb-1 text-gray-600 font-medium">Received Date</label>
+                    <input type="date"
+                           class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                           @bind="newReturn.ReceivedDate" />
+                </div>
+               
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="flex justify-end gap-2 px-6 py-4 border-t bg-gray-50">
+
+                <button class="px-4 py-2 border rounded-md text-xs hover:bg-gray-100"
+                        @onclick="CloseApprovalModal">
+                    Cancel
+                </button>
+
+                <button class="px-4 py-2 bg-green-600 text-white rounded-md text-xs hover:bg-green-700"
+                        @onclick="ConfirmGeneratePdf">
+                    Generate PDF
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+
+<!-- DELETE MODAL -->
+@if (showDeleteModal)
+{
+    <div class="fixed inset-0 flex items-center justify-center bg-gray-900/30 backdrop-blur-sm z-50">
+
+        <div class="bg-white rounded-xl w-[520px] shadow-xl overflow-hidden">
+
+            <div class="bg-red-600 text-white px-4 py-3 flex justify-between items-center">
+                <h2 class="font-semibold">⚠ Confirm Delete</h2>
+
+                <button class="text-white text-lg" @onclick="CloseDeleteModal">✕</button>
+            </div>
+
+            <div class="p-6">
+
+                <div class="bg-yellow-100 border rounded-lg p-4 text-sm">
+                    Are you sure you want to delete
+                    <span class="text-red-600 font-bold">@deleteName</span>?
+                </div>
+
+                <div class="flex justify-end gap-3 mt-6">
+                    <button class="px-4 py-2 border rounded-md" @onclick="CloseDeleteModal">
+                        Cancel
+                    </button>
+
+                    <button class="px-4 py-2 bg-red-600 text-white rounded-md" @onclick="ConfirmDelete">
+                        Delete
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+
+@code {
+
+    List<PropertyReturnModel> propertyReturns = new();
+    PropertyReturnModel newReturn = new();
+
+    List<PersonnelListDapper> personnelList = new();
+
+    bool showModal = false;
+    bool showDeleteModal = false;
+    bool isViewMode = false;
+
+    int deleteId;
+    string deleteName = "";
+    
+    private string selectedPersonnelName;
+    protected override async Task OnInitializedAsync()
+    {
+        propertyReturns = await propertyReturnService.GetAllPropertyReturnsAsync();
+        personnelList = await PersonnelService.GetPersonnelListAsync();
+    }
+
+    private int? selectedPersonnelId;
+
+    void OpenModal()
+    {
+        isViewMode = false;
+
+        newReturn = new PropertyReturnModel
+        {
+            Items = new List<PropertyReturnItem>
+        {
+            new PropertyReturnItem()
+        }
+        };
+
+        // ✅ EMPTY dropdown
+        selectedPersonnelId = null;
+
+        showModal = true;
+    }
+    void CloseModal() => showModal = false;
+
+            // VIEW
+    void ViewReturn(PropertyReturnModel item)
+    {
+        newReturn = item;
+
+        // ✅ SET NAME FOR VIEW MODE
+        selectedPersonnelName = item.EmployeeName;
+
+        isViewMode = true;
+        showModal = true;
+    }
+
+    void EditReturn(PropertyReturnModel item)
+    {
+        newReturn = item;
+
+        // ✅ Find and set selected personnel
+        var person = personnelList
+            .FirstOrDefault(p => p.FullName == item.EmployeeName);
+
+        selectedPersonnelId = person?.PersonnelId;
+
+        isViewMode = false;
+        showModal = true;
+    }
+
+    async Task OnPersonnelChanged()
+    {
+        if (selectedPersonnelId == null) return;
+
+        var person = personnelList
+            .FirstOrDefault(p => p.PersonnelId == selectedPersonnelId);
+
+        if (person != null)
+        {
+            newReturn.EmployeeName = person.FullName;
+            newReturn.Contact = person.ContactNumber;
+            newReturn.Office = person.DepartmentName;
+        }
+
+        newReturn.Items = await propertyReturnService
+            .GetPropertyByPersonnelAsync(person.PersonnelId);
+    }
+
+    void OpenDeleteModal(PropertyReturnModel item)
+    {
+        deleteId = item.Id;
+        deleteName = item.EmployeeName;
+        showDeleteModal = true;
+    }
+
+    void CloseDeleteModal() => showDeleteModal = false;
+
+    async Task ConfirmDelete()
+    {
+        await propertyReturnService.DeletePropertyReturnAsync(deleteId);
+        propertyReturns = await propertyReturnService.GetAllPropertyReturnsAsync();
+        showDeleteModal = false;
+    }
+
+    async Task SubmitReturn()
+    {
+        newReturn.Status = "Returned";
+
+        if (newReturn.Id == 0)
+            await propertyReturnService.AddPropertyReturnAsync(newReturn);
+        else
+            await propertyReturnService.UpdatePropertyReturnAsync(newReturn);
+
+        propertyReturns = await propertyReturnService.GetAllPropertyReturnsAsync();
+        showModal = false;
+    }
+    // Confirm + Generate PDF
+    private async Task ConfirmGeneratePdf()
+    {
+        showApprovalModal = false;
+
+        await GeneratePropertyReturnPdfAsync();
+    }
+    bool showApprovalModal = false;
+
+    void OpenApprovalModal()
+    {
+       // newReturn.ApprovedDate ??= DateTime.Now;
+        showApprovalModal = true;
+    }
+ 
+
+    void CloseApprovalModal()
+    {
+        showApprovalModal = false;
+    }
+    
+    
+    private async Task GeneratePropertyReturnPdfAsync()
+    {
+        try
+        {
+            // 1. Use current form data
+            var data = newReturn;
+
+            // 2. Create generator
+            var generator = new PropertyReturnPdfGenerator();
+
+            // 3. Generate PDF
+            var bytes = generator.GeneratePdf(data);
+
+            // 4. Create filename
+            var fileName = $"PR_{Sanitize(data?.EmployeeName)}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+
+            // 5. Save file
+            var filePath = Path.Combine(FileSystem.CacheDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, bytes);
+
+            // 6. Open file
+            await Launcher.OpenAsync(new OpenFileRequest
+            {
+                File = new ReadOnlyFile(filePath),
+                Title = "Property Return Document"
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"PDF Error: {ex.Message}");
+        }
+    }
+    // This method cleans a string so it can be safely used as a file name
+    private static string Sanitize(string name) =>
+    string.Concat((name ?? "PR").Split(Path.GetInvalidFileNameChars()));
+
+
+
+}

@@ -1,0 +1,1227 @@
+﻿@page "/counter/transactions"
+@using System.Collections.Generic
+@using System.Linq
+@using System
+@using DepEdLLC.Models
+@using DepEdLLC.Services
+@using QuestPDF.Infrastructure
+@inject IarService IarSvc
+
+<PageTitle>Transaction - IAR Generation - DepEd Lapu-Lapu Division</PageTitle>
+
+<div>
+   <div class="header">
+    <div class="header-left">
+        <h1>Transactions — IAR Generation</h1>
+        <p class="header-sub">DepEd Division of Lapu-Lapu City — Supply &amp; Property Management</p>
+    </div>
+    <div class="header-actions">
+        <input type="text"
+               class="search-input"
+               placeholder="Search IAR records..."
+               @bind="searchTerm"
+               @bind:event="oninput" />
+        <button class="btn btn-primary" @onclick="OpenGenerateIARModal">
+            Generate IAR
+        </button>
+    </div>
+</div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>IAR Number</th>
+                    <th>PO Number</th>
+                    <th>OR Number</th>
+                    <th>Date Issued</th>
+                    <th>Items Count</th>
+                    <th>Total Amount</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (iarRecords.Count == 0)
+                {
+                    <tr><td colspan="8" class="empty">No IAR records found</td></tr>
+                }
+                else if (PaginatedIARRecords.Count == 0)
+                {
+                    <tr><td colspan="8" class="empty">No IAR records match your search</td></tr>
+                }
+                else
+                {
+                    @foreach (var iar in PaginatedIARRecords)
+                    {
+                        <tr>
+                            <td><strong>@iar.IARNumber</strong></td>
+                            <td>@iar.PONumber</td>
+                            <td>@(string.IsNullOrWhiteSpace(iar.ORNumber) ? "—" : iar.ORNumber)</td>
+                            <td>@iar.DateIssued.ToString("MMM dd, yyyy")</td>
+                            <td style="text-align:center;">@iar.ItemsCount</td>
+                            <td style="text-align:right;"><strong>&#8369;@iar.TotalAmount.ToString("N2")</strong></td>
+                            <td><span class="badge status-@iar.AcceptanceStatus.ToLower()">@iar.AcceptanceStatus</span></td>
+                            <td>
+                                <button class="action-btn" @onclick="() => ViewIARDetails(iar.IARNumber)">View</button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (TotalPages > 1)
+    {
+        <div class="pagination-wrapper">
+            <div class="pagination-info">
+                Showing @((currentPage - 1) * itemsPerPage + 1) to @Math.Min(currentPage * itemsPerPage, FilteredIARRecords.Count) of @FilteredIARRecords.Count entries
+            </div>
+            <div class="pagination-controls">
+                <button class="pagination-btn" @onclick="FirstPage" disabled="@(currentPage == 1)">&#10218;</button>
+                <button class="pagination-btn" @onclick="PreviousPage" disabled="@(currentPage == 1)">&#8249;</button>
+                @for (int i = StartPage; i <= EndPage; i++)
+                {
+                    var pageNum = i;
+                    <button class="pagination-btn @(currentPage == pageNum ? "active" : "")" @onclick="() => GoToPage(pageNum)">
+                        @pageNum
+                    </button>
+                }
+                <button class="pagination-btn" @onclick="NextPage" disabled="@(currentPage == TotalPages)">&#8250;</button>
+                <button class="pagination-btn" @onclick="LastPage" disabled="@(currentPage == TotalPages)">&#10219;</button>
+            </div>
+        </div>
+    }
+</div>
+
+@* ===================== GENERATE IAR MODAL ===================== *@
+<div class="modal @(showGenerateIARModal ? "active" : "")">
+    <div class="modal-content @(currentStep == 3 ? "modal-confirm" : "modal-large")">
+
+        @* ── MODAL HEADER ── *@
+        <div class="modal-header">
+            <div class="modal-header-left">
+                <div class="modal-header-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2">
+                        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+                        <rect x="9" y="3" width="6" height="4" rx="1"/>
+                        <path d="M9 12h6M9 16h4"/>
+                    </svg>
+                </div>
+                <div>
+                    <p class="modal-header-breadcrumb">Transactions</p>
+                    <h2 class="modal-header-title">Generate IAR</h2>
+                </div>
+            </div>
+            <div class="modal-header-right">
+                @if (currentStep == 2)
+                {
+                    <span class="badge @(acceptanceStatus == "Complete" ? "status-complete" : "status-partial")"
+                          style="cursor:pointer; user-select:none;"
+                          @onclick="ToggleAcceptanceStatus">
+                        @acceptanceStatus
+                    </span>
+                }
+                <button class="close-btn" @onclick="CloseGenerateIARModal">&times;</button>
+            </div>
+        </div>
+
+        @* ── STEP TABS ── *@
+        <div class="modal-steps">
+            <div class="step-tab @(currentStep == 1 ? "active" : currentStep > 1 ? "done" : "")">
+                <span class="step-num">1</span> Select PO
+            </div>
+            <div class="step-tab @(currentStep == 2 ? "active" : currentStep > 2 ? "done" : "")">
+                <span class="step-num">2</span> Review Items
+            </div>
+            <div class="step-tab @(currentStep == 3 ? "active" : "")">
+                <span class="step-num">3</span> Confirm
+            </div>
+        </div>
+
+        <div class="modal-body">
+
+            @* ── STEP 1: SELECT PO ── *@
+            @if (currentStep == 1)
+            {
+                <div class="step-container">
+                    <h3>Select PO</h3>
+                    <p class="help-text">Select one PO. PO date is shown per row.</p>
+
+                    <div class="table-header-controls">
+                        <div class="office-filter-compact">
+                            <select @bind="selectedOfficeFilter" @bind:after="ApplyPOFilter" class="form-control-compact">
+                                <option value="All">All Offices</option>
+                                <option value="Schools Governance and Operations Division">Schools Governance and Operations Division</option>
+                                <option value="ICT Services">ICT Services</option>
+                                <option value="Administrative Services">Administrative Services</option>
+                                <option value="Office of the Schools Division Superintendent">Office of the Schools Division Superintendent</option>
+                                <option value="Finance Services">Finance Services</option>
+                                <option value="Curriculum Implementation Division">Curriculum Implementation Division</option>
+                                <option value="Conference Hall 5th Floor">Conference Hall 5th Floor</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (filteredPOs.Count == 0)
+                    {
+                        <div class="no-invoices-message">
+                            <p>No POs available for <strong>@selectedOfficeFilter</strong></p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="invoices-table-wrapper">
+                            <table class="invoices-selection-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:36px;"></th>
+                                        <th class="sortable" @onclick="SortByPONumber">
+                                            PO Number @if (sortField == "PONumber") { <span class="sort-indicator">@(sortAscending ? "↑" : "↓")</span> }
+                                        </th>
+                                        <th class="sortable" @onclick="SortBySupplierName">
+                                            Supplier @if (sortField == "SupplierName") { <span class="sort-indicator">@(sortAscending ? "↑" : "↓")</span> }
+                                        </th>
+                                        <th class="sortable" @onclick="SortByOffice">
+                                            Office @if (sortField == "Office") { <span class="sort-indicator">@(sortAscending ? "↑" : "↓")</span> }
+                                        </th>
+                                        <th>PO Date</th>
+                                        <th class="sortable" @onclick="SortByAmount">
+                                            Amount @if (sortField == "TotalAmount") { <span class="sort-indicator">@(sortAscending ? "↑" : "↓")</span> }
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var po in filteredPOs)
+                                    {
+                                        <tr class="@(selectedPOId == po.Id ? "selected" : "")" @onclick="() => SelectPO(po.Id)">
+                                            <td>
+                                                <input type="radio" name="poSelection" value="@po.Id"
+                                                       checked="@(selectedPOId == po.Id)"
+                                                       @onchange="() => SelectPO(po.Id)" />
+                                            </td>
+                                            <td><strong>@po.PONumber</strong></td>
+                                            <td>@po.SupplierName</td>
+                                            <td><span class="badge office-badge">@po.Office</span></td>
+                                            <td>@po.PODate.ToString("MMM dd, yyyy")</td>
+                                            <td><strong>&#8369;@po.TotalAmount.ToString("N2")</strong></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            }
+
+            @* ── STEP 2: REVIEW ITEMS ── *@
+            else if (currentStep == 2)
+            {
+                <div class="step-container">
+                    <p class="help-text">
+                        Classification is auto-detected from unit cost but can be changed.
+                        Consumables will show a stock card selector. At least one inspector is required.
+                    </p>
+
+                    @* ── REDESIGNED SIGNATORY SECTION ── *@
+                    <div class="signatory-card">
+
+                        @* Card section header *@
+                        <div class="signatory-card-header">
+                            <span class="signatory-card-title">Signatory &amp; Reference Details</span>
+                        </div>
+
+                        @* Top row: Inspected By + Received By *@
+                        <div class="signatory-top-row">
+
+                            @* Inspected By *@
+                            <div class="signatory-field-card">
+                                <div class="signatory-field-label-row">
+                                    <div class="signatory-accent-bar"></div>
+                                    <span class="signatory-field-title">Inspected By</span>
+                                    <span class="required">*</span>
+                                    @if (selectedInspectors.Count < inspectorNames.Count)
+                                    {
+                                        <button type="button" class="btn-add-inspector" @onclick="AddInspector" title="Add another inspector">+</button>
+                                    }
+                                </div>
+                                <div class="inspector-slots">
+                                    @for (int i = 0; i < selectedInspectors.Count; i++)
+                                    {
+                                        var idx = i;
+                                        <div class="inspector-slot @(idx > 0 ? "inspector-slot-added" : "")">
+                                            <select value="@selectedInspectors[idx]"
+                                                    @onchange="e => OnInspectorNameChanged(idx, e.Value?.ToString() ?? string.Empty)"
+                                                    class="form-control-compact" style="flex:1;">
+                                                <option value="">-- Select Inspector --</option>
+                                                @foreach (var name in inspectorNames)
+                                                {
+                                                    <option value="@name">@name</option>
+                                                }
+                                            </select>
+                                            @if (selectedInspectors.Count > 1)
+                                            {
+                                                <button type="button" class="btn-remove-slot" @onclick="() => RemoveInspector(idx)" title="Remove">×</button>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            @* Received By *@
+                            <div class="signatory-field-card">
+                                <div class="signatory-field-label-row">
+                                    <div class="signatory-accent-bar"></div>
+                                    <span class="signatory-field-title">Received By</span>
+                                    <span class="required">*</span>
+                                </div>
+                                <div class="inspector-slots">
+                                    <div class="inspector-slot">
+                                        <select value="@selectedReceiver"
+                                                @onchange="e => OnReceiverNameChanged(e.Value?.ToString() ?? string.Empty)"
+                                                class="form-control-compact" style="flex:1;">
+                                            <option value="">-- Select Receiver --</option>
+                                            @foreach (var name in receiverNames)
+                                            {
+                                                <option value="@name">@name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        @* Bottom row: OR / AR / Date *@
+                        <div class="signatory-ref-row">
+
+                            <div class="signatory-ref-field">
+                                <label class="ref-label">OR Number</label>
+                                <input type="text" @bind="orNumber" placeholder="OR-2025-001 (optional)" class="ref-input" />
+                            </div>
+
+                            <div class="signatory-ref-field">
+                                <label class="ref-label">AR Number</label>
+                                <input type="text" @bind="arNumber" placeholder="AR-2025-001 (optional)" class="ref-input" />
+                            </div>
+
+                            <div class="signatory-ref-field">
+                                <label class="ref-label">Inspection Date</label>
+                                <input type="text" value="@DateTime.Now.ToString("MMMM dd, yyyy")"
+                                       class="ref-input ref-input-readonly" readonly />
+                            </div>
+
+                        </div>
+
+                    </div>
+                    @* ── END SIGNATORY ── *@
+
+                    @if (expandedIARItems.Count == 0)
+                    {
+                        <div class="empty-items">
+                            <p><strong>No items to review.</strong></p>
+                            <button class="btn btn-secondary" @onclick="PreviousStep" style="margin-top:1rem;">&#8592; Go Back</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="items-scroll-wrapper">
+                            <table class="items-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item Name</th>
+                                        <th style="min-width:140px;">Description</th>
+                                        <th style="min-width:90px;">Unit</th>
+                                        <th style="min-width:130px;">Serial Number</th>
+                                        <th style="min-width:160px;">Classification</th>
+                                        <th style="min-width:50px; text-align:center;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (int i = 0; i < expandedIARItems.Count; i++)
+                                    {
+                                        var item = expandedIARItems[i];
+                                        var index = i;
+                                        bool isConsumable = item.Classification == "Consumable";
+                                        bool isPPE        = item.Classification == "PPE";
+                                        bool isSemiHV     = item.Classification == "Semi-Expendable-HV";
+                                        bool isSemiLV     = item.Classification == "Semi-Expendable-LV";
+                                        bool needsICS     = isPPE || isSemiHV || isSemiLV;
+                                        bool classSelected = !string.IsNullOrWhiteSpace(item.Classification);
+
+                                        <tr>
+                                            <td><strong>@item.ItemName</strong></td>
+                                            <td><small style="color:#6c757d;">@item.Description</small></td>
+                                            <td style="text-align:center;">@(string.IsNullOrWhiteSpace(item.Unit) ? "—" : item.Unit)</td>
+                                            <td>
+                                                <input type="text" @bind="item.SerialNumber"
+                                                       placeholder="@(isConsumable ? "N/A" : "Enter serial...")"
+                                                       class="input-sm"
+                                                       disabled="@isConsumable"
+                                                       style="@(isConsumable ? "background:#f0f2f5; color:#adb5bd;" : "")" />
+                                            </td>
+                                            <td>
+                                                <select @bind="item.Classification"
+                                                        @bind:after="() => IarSvc.OnClassificationChanged(item)"
+                                                        class="input-sm @IarSvc.GetClassificationSelectClass(item.Classification)">
+                                                    <option value="">-- Select --</option>
+                                                    <option value="Consumable">Consumable</option>
+                                                    <option value="Semi-Expendable-LV">Semi-Expendable-LV</option>
+                                                    <option value="Semi-Expendable-HV">Semi-Expendable-HV</option>
+                                                    <option value="PPE">PPE</option>
+                                                </select>
+                                            </td>
+                                            <td style="text-align:center;">
+                                                <button class="btn-remove" @onclick="@(() => RemoveItem(index))" title="Remove">×</button>
+                                            </td>
+                                        </tr>
+
+                                        @if (classSelected)
+                                        {
+                                            @if (isConsumable)
+                                            {
+                                                <tr class="sub-row sub-row-blue">
+                                                    <td colspan="6">
+                                                        <div class="sub-row-inner">
+                                                            <span class="sub-row-label sub-row-label-blue">Stock Card No.</span>
+                                                            <select @bind="item.StockCardNumber" class="sub-row-select sub-row-select-blue">
+                                                                <option value="">-- Select Stock Card --</option>
+                                                                @foreach (var sc in stockCardNumbers) { <option value="@sc">@sc</option> }
+                                                            </select>
+                                                            <span class="sub-row-hint">Assign a stock card for this consumable</span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+
+                                            @if (needsICS)
+                                            {
+                                                <tr class="sub-row sub-row-blue">
+                                                    <td colspan="6">
+                                                        <div class="sub-row-inner">
+                                                            <span class="sub-row-label sub-row-label-blue">
+                                                                @(isPPE ? "PAR No." : isSemiHV ? "ICS No. (HV)" : "ICS No. (LV)")
+                                                            </span>
+                                                            <input type="text" @bind="item.ICSNumber"
+                                                                   placeholder="@(isPPE ? "e.g. PAR-2025-001" : isSemiHV ? "e.g. ICS-HV-2025-001" : "e.g. ICS-LV-2025-001")"
+                                                                   class="sub-row-input-blue" />
+                                                            <span class="sub-row-hint">
+                                                                @(isPPE ? "PAR — Property Acknowledgement Receipt" : isSemiHV ? "ICS High Value (≥ ₱50,000)" : "ICS Low Value (₱1,000 – ₱49,999)")
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="step2-footer-bar">
+                            <button class="btn btn-secondary" @onclick="AutoGeneratePropertyNumbers">
+                                <span class="icon">&#8635;</span> Auto-Generate Property Numbers
+                            </button>
+                            <div class="items-count-badge">
+                                <strong>@expandedIARItems.Count</strong> item(s) ready
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+            @* ── STEP 3: CONFIRM ── *@
+            else if (currentStep == 3)
+            {
+                <div class="step-container">
+                    <h3>Confirm IAR Generation</h3>
+                    <div class="success-message">
+                        <div class="success-icon">&#10003;</div>
+                        <h4>IAR Ready to Generate</h4>
+                        <p>All items validated and property numbers assigned.</p>
+                        <div class="summary">
+                            <div class="summary-item"><span class="summary-label">PO Number:</span><span class="summary-value">@selectedPO?.PONumber</span></div>
+                            <div class="summary-item"><span class="summary-label">OR Number:</span><span class="summary-value">@(string.IsNullOrWhiteSpace(orNumber) ? "—" : orNumber)</span></div>
+                            <div class="summary-item"><span class="summary-label">AR Number:</span><span class="summary-value">@(string.IsNullOrWhiteSpace(arNumber) ? "—" : arNumber)</span></div>
+                            <div class="summary-item"><span class="summary-label">Total Items:</span><span class="summary-value">@expandedIARItems.Count</span></div>
+                            <div class="summary-item"><span class="summary-label">Total Amount:</span><span class="summary-value">&#8369;@(selectedPO?.TotalAmount.ToString("N2"))</span></div>
+                            <div class="summary-item">
+                                <span class="summary-label">Status:</span>
+                                <span class="summary-value">
+                                    <span class="badge @(acceptanceStatus == "Complete" ? "status-complete" : "status-partial")">@acceptanceStatus</span>
+                                </span>
+                            </div>
+                            @for (int i = 0; i < selectedInspectors.Count; i++)
+                            {
+                                var label = i == 0 ? "Inspection Officer" : $"Inspection Officer {i + 1}";
+                                var role  = i < selectedInspectorRoles.Count ? selectedInspectorRoles[i] : string.Empty;
+                                <div class="summary-item">
+                                    <span class="summary-label">@label:</span>
+                                    <span class="summary-value">
+                                        @selectedInspectors[i]
+                                        @if (!string.IsNullOrWhiteSpace(role))
+                                        {
+                                            <span class="summary-role"> — @role</span>
+                                        }
+                                    </span>
+                                </div>
+                            }
+                            <div class="summary-item">
+                                <span class="summary-label">Acceptance Officer:</span>
+                                <span class="summary-value">
+                                    @selectedReceiver
+                                    @if (!string.IsNullOrWhiteSpace(selectedReceiverRole))
+                                    {
+                                        <span class="summary-role"> — @selectedReceiverRole</span>
+                                    }
+                                </span>
+                            </div>
+                            <div class="summary-item"><span class="summary-label">Date Issued:</span><span class="summary-value">@DateTime.Now.ToString("MMMM dd, yyyy")</span></div>
+                        </div>
+                        <p class="info-text"><strong>Note:</strong> Items will be added to inventory and available for RIS/ICS/PAR generation.</p>
+                    </div>
+                </div>
+            }
+
+        </div>
+
+        <div class="modal-footer">
+            @if (currentStep > 1) { <button class="btn btn-secondary" @onclick="PreviousStep">&#8592; Previous</button> }
+            <button class="btn btn-secondary" @onclick="CloseGenerateIARModal">Cancel</button>
+            @if (currentStep < 3)
+            {
+                <button class="btn btn-primary" @onclick="NextStep" disabled="@(!CanProceedToNextStep())">Next &#8594;</button>
+            }
+            else
+            {
+                <button class="btn btn-primary" @onclick="ConfirmGenerateIAR">Confirm &amp; Generate</button>
+            }
+        </div>
+    </div>
+</div>
+
+@* ===================== VIEW IAR MODAL ===================== *@
+<div class="modal @(showViewIARModal ? "active" : "")">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <div class="modal-header-left">
+                <div class="modal-header-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2">
+                        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+                        <rect x="9" y="3" width="6" height="4" rx="1"/>
+                        <path d="M9 12h6M9 16h4"/>
+                    </svg>
+                </div>
+                <div>
+                    <p class="modal-header-breadcrumb">Transactions</p>
+                    <h2 class="modal-header-title">IAR Details — @viewingIAR?.IARNumber</h2>
+                </div>
+            </div>
+            <div class="modal-header-right">
+                <button class="close-btn" @onclick="CloseViewIARModal">&times;</button>
+            </div>
+        </div>
+
+        @if (viewingIAR != null)
+        {
+            <div class="modal-body">
+                <div class="step-container">
+                    <h3>IAR Information</h3>
+                    <div class="view-details-grid">
+                        <div class="view-detail-card">
+                            <span class="view-label">IAR Number</span>
+                            <span class="view-value"><strong>@viewingIAR.IARNumber</strong></span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">Date Issued</span>
+                            <span class="view-value">@viewingIAR.DateIssued.ToString("MMMM dd, yyyy hh:mm tt")</span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">PO Number</span>
+                            <span class="view-value">@viewingIAR.PONumber</span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">OR Number</span>
+                            <span class="view-value">@(string.IsNullOrWhiteSpace(viewingIAR.ORNumber) ? "—" : viewingIAR.ORNumber)</span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">AR Number</span>
+                            <span class="view-value">@(string.IsNullOrWhiteSpace(viewingIAR.ARNumber) ? "—" : viewingIAR.ARNumber)</span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">Items Count</span>
+                            <span class="view-value">@viewingIAR.ItemsCount items</span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">Total Amount</span>
+                            <span class="view-value"><strong>&#8369;@viewingIAR.TotalAmount.ToString("N2")</strong></span>
+                        </div>
+                        <div class="view-detail-card">
+                            <span class="view-label">Status</span>
+                            <span class="view-value">
+                                <span class="badge @(viewingIAR.AcceptanceStatus == "Complete" ? "status-complete" : "status-partial")">@viewingIAR.AcceptanceStatus</span>
+                            </span>
+                        </div>
+                        <div class="view-detail-card" style="grid-column: span 2;">
+                            <span class="view-label">Supplier</span>
+                            <span class="view-value">@(string.IsNullOrWhiteSpace(viewingIAR.SupplierName) ? "—" : viewingIAR.SupplierName)</span>
+                        </div>
+                        <div class="view-detail-card" style="grid-column: span 2;">
+                            <span class="view-label">Requisitioning Officer / Department</span>
+                            <span class="view-value">@(string.IsNullOrWhiteSpace(viewingIAR.RequisitioningOfficer) ? "—" : viewingIAR.RequisitioningOfficer)</span>
+                        </div>
+                    </div>
+
+                    @if (viewingIARItems.Count > 0)
+                    {
+                        <h3 style="margin-top:1.5rem;">Items in this IAR</h3>
+                        <div class="items-scroll-wrapper">
+                            <table class="items-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Item Name</th>
+                                        <th>Description</th>
+                                        <th>Unit</th>
+                                        <th>Serial No.</th>
+                                        <th>Classification</th>
+                                        <th>Property No.</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{ int rowNum = 1; }
+                                    @foreach (var item in viewingIARItems)
+                                    {
+                                        <tr>
+                                            <td style="text-align:center;">@rowNum</td>
+                                            <td><strong>@item.ItemName</strong></td>
+                                            <td><small style="color:#6c757d;">@item.Description</small></td>
+                                            <td style="text-align:center;">@(string.IsNullOrWhiteSpace(item.Unit) ? "—" : item.Unit)</td>
+                                            <td>
+                                                @if (!string.IsNullOrWhiteSpace(item.SerialNumber) && item.SerialNumber != "N/A")
+                                                {
+                                                    <span style="font-size:10px; font-family:monospace;">@item.SerialNumber</span>
+                                                }
+                                                else
+                                                {
+                                                    <span style="color:#dee2e6; font-size:10px;">N/A</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (!string.IsNullOrWhiteSpace(item.Classification))
+                                                {
+                                                    <span class="badge @IarSvc.GetClassificationSelectClass(item.Classification)" style="font-size:9px;">@item.Classification</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (!string.IsNullOrWhiteSpace(item.PropertyNumber) && item.PropertyNumber != "N/A")
+                                                {
+                                                    <span style="font-size:10px; font-family:monospace;">@item.PropertyNumber</span>
+                                                }
+                                                else
+                                                {
+                                                    <span style="color:#dee2e6; font-size:10px;">N/A</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                        rowNum++;
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseViewIARModal">Close</button>
+                <button class="btn btn-primary" @onclick="PrintIAR">Print IAR</button>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    /* ── PAGE HEADER ── */
+    .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px 16px;
+    border-bottom: 0.5px solid #dee2e6;
+    background: #fff;
+    margin-bottom: 16px;
+}
+
+.header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.header h1 {
+    font-size: 22px;
+    font-weight: 750;
+    color: #052767;
+    margin: 0;
+}
+
+.header-sub {
+    font-size: 12px;
+    color: #6c757d;
+    margin: 0;
+}
+
+.header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+    /* ── BUTTONS ── */
+    .btn { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: opacity 0.15s; }
+    .btn-primary, .btn.btn-primary { background: #052767; color: #fff; border: none; }
+    .btn-primary:hover:not(:disabled) { background: #03235a; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary, .btn.btn-secondary { background: transparent; color: #052767; border: 1px solid #052767; }
+    .btn-secondary:hover { background: rgba(5,39,103,0.05); }
+    .icon { font-size: 11px; }
+
+    /* ── SEARCH ── */
+    .search-input { padding: 6px 12px; border: 0.5px solid #ced4da; border-radius: 6px; font-size: 12px; background: #f8f9fa; color: #6c757d; width: 200px; }
+    .search-input:focus { outline: none; border-color: #052767; }
+    .search-input::placeholder { color: #adb5bd; }
+
+    /* ── MAIN TABLE ── */
+    .table-wrapper { border: 0.5px solid #dee2e6; border-radius: 8px; overflow: hidden; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    thead th { background: #052767; color: #fff; padding: 9px 10px; text-align: left; font-weight: 500; font-size: 11px; }
+    tbody td { padding: 8px 10px; border-bottom: 0.5px solid #dee2e6; color: #212529; font-size: 11px; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:nth-child(even) td { background: #f8f9fa; }
+    tbody tr:hover td { background: #f0f4ff; }
+
+    /* ── BADGES ── */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 500; white-space: nowrap; }
+    .status-complete  { background: #dcfce7; color: #166534; }
+    .status-completed { background: #dcfce7; color: #166534; }
+    .status-partial   { background: #fef3c7; color: #b45309; }
+    .status-pending   { background: #e5e7eb; color: #374151; }
+    .office-badge { background: #e3f2fd; color: #1565c0; }
+    .empty { text-align: center; padding: 2.5rem 2rem; color: #868e96; font-size: 12px; }
+    .action-btn { background: none; border: none; color: #052767; cursor: pointer; font-size: 11px; font-weight: 500; padding: 2px 6px; }
+    .action-btn:hover { text-decoration: underline; }
+
+    /* ── PAGINATION ── */
+    .pagination-wrapper { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 11px; color: #6c757d; border-top: 0.5px solid #dee2e6; }
+    .pagination-controls { display: flex; gap: 4px; align-items: center; }
+    .pagination-btn { padding: 4px 9px; border: 0.5px solid #ced4da; background: #fff; color: #052767; border-radius: 4px; font-size: 11px; cursor: pointer; min-width: 28px; }
+    .pagination-btn:hover:not(:disabled) { background: #052767; color: #fff; border-color: #052767; }
+    .pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pagination-btn.active { background: #052767; color: #fff; border-color: #052767; font-weight: 600; }
+
+    /* ── MODAL SHELL ── */
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); backdrop-filter: blur(2px); overflow-y: auto; }
+    .modal.active { display: flex; justify-content: center; align-items: center; padding: 1rem; padding-left: 240px; }
+    .modal-content { background: #fff; border-radius: 10px; border: 0.5px solid #dee2e6; box-shadow: 0 4px 24px rgba(0,0,0,0.14); width: 100%; max-width: 520px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-content.modal-large  { max-width: 1100px; }
+    .modal-content.modal-confirm { max-width: 460px; }
+
+    /* ── MODAL HEADER (redesigned) ── */
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #052767; flex-shrink: 0; }
+    .modal-header-left { display: flex; align-items: center; gap: 10px; }
+    .modal-header-icon { width: 32px; height: 32px; border-radius: 7px; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .modal-header-breadcrumb { font-size: 10px; color: rgba(255,255,255,0.5); margin: 0; letter-spacing: 0.07em; text-transform: uppercase; }
+    .modal-header-title { font-size: 14px; font-weight: 500; color: #fff; margin: 2px 0 0; letter-spacing: -0.01em; }
+    .modal-header-right { display: flex; align-items: center; gap: 8px; }
+    .close-btn { background: rgba(255,255,255,0.1); border: none; font-size: 16px; color: rgba(255,255,255,0.8); cursor: pointer; width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+    .close-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
+
+    /* ── STEP TABS ── */
+    .modal-steps { display: flex; background: #041d4a; border-bottom: 0.5px solid rgba(255,255,255,0.08); flex-shrink: 0; }
+    .step-tab { padding: 9px 20px; font-size: 12px; color: rgba(255,255,255,0.4); display: flex; align-items: center; gap: 6px; user-select: none; border-bottom: 2px solid transparent; transition: color 0.15s; }
+    .step-tab.active { color: #fff; border-bottom-color: #3b82f6; }
+    .step-tab.done { color: rgba(255,255,255,0.65); }
+    .step-num { width: 17px; height: 17px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .step-tab.active .step-num { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    .step-tab.done .step-num { background: rgba(255,255,255,0.15); border-color: transparent; }
+
+    /* ── MODAL BODY & FOOTER ── */
+    .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; background: #fff; }
+    .modal-footer { padding: 12px 18px; border-top: 0.5px solid #dee2e6; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; background: #fff; }
+
+    /* ── STEP CONTAINER ── */
+    .step-container { background: #fff; }
+    .step-container h3 { color: #052767; margin: 0 0 4px; font-size: 12px; font-weight: 500; }
+    .help-text { color: #6c757d; font-size: 11px; margin-bottom: 12px; line-height: 1.4; }
+
+    /* ═══════════════════════════════════════════
+       REDESIGNED SIGNATORY SECTION
+    ═══════════════════════════════════════════ */
+    .signatory-card { border: 0.5px solid #dee2e6; border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+
+    /* Dark header bar */
+    .signatory-card-header { background: #052767; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; }
+    .signatory-card-title { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.88); letter-spacing: 0.06em; text-transform: uppercase; }
+
+    /* Inspected By + Received By side by side */
+    .signatory-top-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; border-bottom: 0.5px solid #dee2e6; background: #f8f9fa; }
+
+    /* Each signatory card */
+    .signatory-field-card { background: #fff; border: 0.5px solid #dee2e6; border-radius: 8px; padding: 11px 13px; }
+    .signatory-field-label-row { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
+    .signatory-accent-bar { width: 3px; height: 13px; background: #052767; border-radius: 2px; flex-shrink: 0; }
+    .signatory-field-title { font-size: 11px; font-weight: 500; color: #052767; letter-spacing: 0.04em; text-transform: uppercase; }
+    .required { color: #dc3545; font-size: 12px; font-weight: 700; line-height: 1; }
+
+    /* Inspector slots inside each card */
+    .inspector-slots { display: flex; flex-direction: column; gap: 6px; }
+    .inspector-slot { display: flex; gap: 6px; align-items: center; }
+    .inspector-slot-added { animation: slideDownSlot 0.16s ease; }
+    @@keyframes slideDownSlot { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Add inspector button */
+    .btn-add-inspector { margin-left: auto; width: 18px; height: 18px; background: #052767; color: white; border: none; border-radius: 50%; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; transition: background 0.15s; }
+    .btn-add-inspector:hover { background: #03235a; }
+
+    /* Remove slot button */
+    .btn-remove-slot { width: 20px; height: 20px; background: none; border: 0.5px solid #dee2e6; border-radius: 4px; color: #adb5bd; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; transition: border-color 0.15s, color 0.15s; }
+    .btn-remove-slot:hover { border-color: #dc3545; color: #dc3545; }
+
+    /* Shared compact select inside signatory */
+    .form-control-compact { width: 100%; padding: 6px 10px; border: 0.5px solid #ced4da; border-radius: 6px; font-size: 11px; background: #fff; color: #212529; }
+    .form-control-compact:focus { outline: none; border-color: #052767; }
+
+    /* OR / AR / Date bottom row */
+    .signatory-ref-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 12px 14px; background: #fff; }
+    .signatory-ref-field { display: flex; flex-direction: column; gap: 5px; }
+    .ref-label { font-size: 10px; font-weight: 500; color: #6c757d; letter-spacing: 0.07em; text-transform: uppercase; }
+    .ref-input { width: 100%; padding: 7px 10px; border: 0.5px solid #ced4da; border-radius: 6px; font-size: 11px; background: #fff; color: #212529; box-sizing: border-box; }
+    .ref-input:focus { outline: none; border-color: #052767; }
+    .ref-input-readonly { background: #f8f9fa !important; color: #6c757d !important; cursor: default; }
+    /* ═══════════════════════════════════════════ */
+
+    /* ── PO SELECTION TABLE ── */
+    .table-header-controls { display: flex; justify-content: flex-end; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 0.5px solid #dee2e6; }
+    .office-filter-compact { display: flex; align-items: center; gap: 6px; }
+    .invoices-table-wrapper { border: 0.5px solid #dee2e6; border-radius: 6px; overflow: hidden; max-height: 320px; overflow-y: auto; }
+    .invoices-selection-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .invoices-selection-table thead { background: #052767; position: sticky; top: 0; z-index: 10; }
+    .invoices-selection-table th { padding: 8px 10px; color: white; font-size: 11px; text-align: left; font-weight: 500; }
+    .invoices-selection-table th.sortable { cursor: pointer; user-select: none; }
+    .invoices-selection-table th.sortable:hover { background: rgba(255,255,255,0.1); }
+    .sort-indicator { margin-left: 3px; }
+    .invoices-selection-table td { padding: 7px 10px; border-bottom: 0.5px solid #dee2e6; vertical-align: middle; font-size: 11px; }
+    .invoices-selection-table tbody tr { cursor: pointer; }
+    .invoices-selection-table tbody tr:hover td { background: #f8f9fa; }
+    .invoices-selection-table tbody tr.selected td { background: rgba(5,39,103,0.07); }
+    .invoices-selection-table tbody tr.selected { border-left: 3px solid #052767; }
+
+    /* ── VIEW IAR DETAIL CARDS ── */
+    .view-details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .view-detail-card { background: #f8f9fa; border: 0.5px solid #dee2e6; border-radius: 6px; padding: 8px 12px; }
+    .view-label { font-size: 10px; font-weight: 500; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; display: block; }
+    .view-value { font-size: 12px; font-weight: 500; color: #212529; margin-top: 2px; display: block; }
+
+    /* ── ITEMS TABLE ── */
+    .items-scroll-wrapper { width: 100%; overflow-x: auto; border: 0.5px solid #dee2e6; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+    .items-table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+    .items-table thead tr { background: #052767; }
+    .items-table th { padding: 8px 10px; color: white; font-size: 11px; font-weight: 500; text-align: left; }
+    .items-table th:last-child { text-align: center; }
+    .items-table td { padding: 7px 10px; border-bottom: 0.5px solid #dee2e6; vertical-align: middle; color: #212529; font-size: 11px; }
+    .items-table tbody tr:nth-child(even) td { background: #f8f9fa; }
+    .items-table tbody tr:last-child td { border-bottom: none; }
+    .items-table .input-sm { width: 100%; min-width: 90px; padding: 4px 7px; border: 0.5px solid #ced4da; border-radius: 5px; font-size: 11px; background: #fff; box-sizing: border-box; }
+    .items-table .input-sm:focus { outline: none; border-color: #052767; }
+    .items-table select.input-sm { min-width: 100px; cursor: pointer; }
+    .input-sm { padding: 4px 7px; font-size: 11px; border-radius: 5px; border: 0.5px solid #ced4da; width: 100%; background: #fff; color: #212529; }
+
+    /* ── CLASSIFICATION COLORS ── */
+    .select-consumable  { border-color: #93c5fd !important; background: #eff6ff !important; color: #1d4ed8 !important; }
+    .select-semi-lv     { border-color: #86efac !important; background: #f0fdf4 !important; color: #166534 !important; }
+    .select-semi-hv     { border-color: #fcd34d !important; background: #fffbeb !important; color: #92400e !important; }
+    .select-ppe         { border-color: #fca5a5 !important; background: #fff1f2 !important; color: #991b1b !important; }
+
+    /* ── SUB-ROWS ── */
+    .sub-row td { padding: 5px 10px !important; white-space: normal !important; }
+    .sub-row-inner { display: flex; align-items: center; gap: 10px; }
+    .sub-row-label { font-size: 11px; font-weight: 500; white-space: nowrap; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .sub-row-label::before { content: ''; display: inline-block; width: 3px; height: 12px; border-radius: 2px; }
+    .sub-row-select { max-width: 220px; padding: 4px 7px; border-radius: 5px; font-size: 11px; cursor: pointer; border: 0.5px solid; }
+    .sub-row-select:focus { outline: none; }
+    .sub-row-hint { font-size: 10px; color: #6b7280; font-style: italic; }
+    .sub-row-blue td { background: #eff6ff !important; border-bottom: 1px solid #bfdbfe !important; }
+    .sub-row-label-blue { color: #1d4ed8; }
+    .sub-row-label-blue::before { background: #3b82f6; }
+    .sub-row-select-blue { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+    .sub-row-input-blue { max-width: 220px; padding: 4px 7px; border-radius: 5px; font-size: 11px; border: 0.5px solid #93c5fd; background: #eff6ff; color: #1d4ed8; }
+    .sub-row-input-blue:focus { outline: none; border-color: #1d4ed8; }
+
+    /* ── REMOVE BUTTON ── */
+    .btn-remove { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; background: transparent; color: #6c757d; border: none; border-radius: 3px; font-size: 13px; cursor: pointer; }
+    .btn-remove:hover { color: #dc3545; }
+
+    /* ── STEP 2 FOOTER ── */
+    .step2-footer-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; flex-wrap: wrap; gap: 6px; }
+    .items-count-badge { font-size: 11px; color: #6c757d; background: #f8f9fa; padding: 4px 10px; border-radius: 6px; border: 0.5px solid #dee2e6; }
+    .empty-items { text-align: center; padding: 2rem; color: #6c757d; background: #f8f9fa; border-radius: 6px; margin-top: 10px; font-size: 12px; }
+    .no-invoices-message { text-align: center; padding: 1.5rem; color: #6c757d; font-size: 11px; }
+
+    /* ── CONFIRM STEP ── */
+    .success-message { text-align: center; padding: 16px 0 8px; }
+    .success-icon { font-size: 20px; color: #052767; background: rgba(5,39,103,0.1); width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+    .success-message h4 { color: #052767; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+    .success-message p { color: #6c757d; font-size: 11px; margin-bottom: 0; }
+    .summary { background: #f8f9fa; border: 0.5px solid #dee2e6; border-radius: 6px; padding: 12px 16px; margin-top: 12px; }
+    .summary-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 0.5px solid #dee2e6; font-size: 11px; align-items: center; }
+    .summary-item:last-child { border-bottom: none; }
+    .summary-label { color: #6c757d; }
+    .summary-value { font-weight: 500; color: #052767; }
+    .summary-role { font-weight: 400; color: #6c757d; }
+    .info-text { font-size: 11px; color: #6c757d; background: rgba(5,39,103,0.05); padding: 8px 12px; border-left: 3px solid #052767; border-radius: 0; margin-top: 12px; }
+
+    /* ── RESPONSIVE ── */
+    @@media (max-width: 768px) {
+        .pagination-wrapper { flex-direction: column; gap: 8px; }
+        .search-input { min-width: 160px; }
+        .modal.active { padding-left: 1rem; }
+        .signatory-top-row { grid-template-columns: 1fr; }
+        .signatory-ref-row { grid-template-columns: 1fr 1fr; }
+        .or-ar-input { width: 100%; }
+    }
+</style>
+
+@code {
+    // ===== STATE =====
+    private List<IARRecord> iarRecords   = new();
+    private List<POData>    availablePOs = new();
+    private List<POData>    filteredPOs  = new();
+
+    private string    searchTerm    = string.Empty;
+    private int       currentPage   = 1;
+    private const int itemsPerPage  = 6;
+
+    private bool showGenerateIARModal = false;
+    private bool showViewIARModal     = false;
+    private byte currentStep          = 1;
+
+    private int     selectedPOId = -1;
+    private POData? selectedPO   => availablePOs.FirstOrDefault(p => p.Id == selectedPOId);
+
+    private List<IARItemData> selectedIARItems = new();
+    private List<IARItemData> expandedIARItems = new();
+    private IARRecord?        viewingIAR       = null;
+    private List<IARItemData> viewingIARItems  = new();
+
+    private string selectedOfficeFilter = "All";
+    private string sortField            = "PONumber";
+    private bool   sortAscending        = true;
+    private string acceptanceStatus     = "Complete";
+
+    // ===== SIGNATORIES =====
+    private List<string> selectedInspectors     = new() { "" };
+    private List<string> selectedInspectorRoles = new() { "" };
+    private string selectedReceiver     = string.Empty;
+    private string selectedReceiverRole = string.Empty;
+    private string orNumber             = string.Empty;
+    private string arNumber             = string.Empty;
+
+    private readonly Dictionary<string, List<string>> inspectorData = new()
+    {
+        ["Sherwin C Ferrero"]      = new List<string> { "Administrative Assistant III", "Inspection Officer" },
+        ["Jeje M. Pepito"]         = new List<string> { "Admin Assistant III", "Inspection Officer" },
+        ["Ricardo T. Cayacap Jr."] = new List<string> { "Acting Administrative Officer V", "Inspection Officer" }
+    };
+
+    private readonly Dictionary<string, List<string>> receiverData = new()
+    {
+        ["Jeffrey J. Segura"] = new List<string> { "Administrative Officer IV-Supply", "Property Custodian" }
+    };
+
+    private List<string> inspectorNames => inspectorData.Keys.ToList();
+    private List<string> receiverNames  => receiverData.Keys.ToList();
+
+    private List<string> GetInspectorRolesFor(string name)
+        => inspectorData.TryGetValue(name, out var roles) ? roles : new List<string>();
+
+    private List<string> GetReceiverRolesFor(string name)
+        => receiverData.TryGetValue(name, out var roles) ? roles : new List<string>();
+
+    private readonly List<string> stockCardNumbers = new()
+    {
+        "SC-2025-001", "SC-2025-002", "SC-2025-003",
+        "SC-2025-004", "SC-2025-005", "SC-2025-006"
+    };
+
+    // ===== INIT =====
+    protected override void OnInitialized()
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        iarRecords   = IarSvc.GetSeedIARRecords();
+        availablePOs = IarSvc.GetSeedPOs();
+        ApplyPOFilter();
+    }
+
+    // ===== MODAL =====
+    private void OpenGenerateIARModal()
+    {
+        showGenerateIARModal   = true;
+        currentStep            = 1;
+        selectedPOId           = -1;
+        selectedIARItems.Clear();
+        expandedIARItems.Clear();
+        selectedInspectors     = new List<string> { "" };
+        selectedInspectorRoles = new List<string> { "" };
+        selectedReceiver       = string.Empty;
+        selectedReceiverRole   = string.Empty;
+        orNumber               = string.Empty;
+        arNumber               = string.Empty;
+        acceptanceStatus       = "Complete";
+        selectedOfficeFilter   = "All";
+        ApplyPOFilter();
+    }
+
+    private void CloseGenerateIARModal()
+    {
+        showGenerateIARModal = false;
+        currentStep          = 1;
+        selectedPOId         = -1;
+        selectedIARItems.Clear();
+        expandedIARItems.Clear();
+    }
+
+    // ===== PO =====
+    private void SelectPO(int poId) { selectedPOId = poId; StateHasChanged(); }
+
+    private void ApplyPOFilter()
+    {
+        filteredPOs = IarSvc.FilterPOsByOffice(availablePOs, selectedOfficeFilter);
+        filteredPOs = IarSvc.SortPOs(filteredPOs, sortField, sortAscending);
+    }
+
+    private void SortPOs(string field)
+    {
+        if (sortField == field) sortAscending = !sortAscending;
+        else { sortField = field; sortAscending = true; }
+        filteredPOs = IarSvc.SortPOs(filteredPOs, sortField, sortAscending);
+    }
+
+    private void SortByPONumber()     => SortPOs("PONumber");
+    private void SortBySupplierName() => SortPOs("SupplierName");
+    private void SortByOffice()       => SortPOs("Office");
+    private void SortByAmount()       => SortPOs("TotalAmount");
+
+    // ===== SIGNATORY =====
+    private void OnInspectorNameChanged(int idx, string newName)
+    {
+        selectedInspectors[idx] = newName;
+        var roles = GetInspectorRolesFor(newName);
+        selectedInspectorRoles[idx] = roles.Count > 0 ? roles[0] : string.Empty;
+        StateHasChanged();
+    }
+
+    private void OnReceiverNameChanged(string newName)
+    {
+        selectedReceiver = newName;
+        var roles = GetReceiverRolesFor(newName);
+        selectedReceiverRole = roles.Count > 0 ? roles[0] : string.Empty;
+        StateHasChanged();
+    }
+
+    // ===== INSPECTORS =====
+    private void AddInspector()
+    {
+        if (selectedInspectors.Count < inspectorNames.Count)
+        {
+            selectedInspectors.Add("");
+            selectedInspectorRoles.Add("");
+        }
+    }
+
+    private void RemoveInspector(int index)
+    {
+        if (selectedInspectors.Count > 1)
+        {
+            selectedInspectors.RemoveAt(index);
+            selectedInspectorRoles.RemoveAt(index);
+        }
+    }
+
+    // ===== STATUS TOGGLE =====
+    private void ToggleAcceptanceStatus()
+    {
+        acceptanceStatus = acceptanceStatus == "Complete" ? "Partial" : "Complete";
+    }
+
+    // ===== ITEMS =====
+    private void RemoveItem(int index)
+    {
+        if (index >= 0 && index < expandedIARItems.Count)
+        {
+            expandedIARItems.RemoveAt(index);
+            acceptanceStatus = "Partial";
+            StateHasChanged();
+        }
+    }
+
+    private void AutoGeneratePropertyNumbers()
+    {
+        IarSvc.AutoGeneratePropertyNumbers(expandedIARItems);
+        StateHasChanged();
+    }
+
+    // ===== NAVIGATION =====
+    private bool CanProceedToNextStep()
+    {
+        if (currentStep == 1) return selectedPOId != -1;
+        if (currentStep == 2)
+            return IarSvc.CanProceedStep2(expandedIARItems, selectedInspectors, selectedReceiver, orNumber, arNumber);
+        return true;
+    }
+
+    private void NextStep()
+    {
+        if (!CanProceedToNextStep()) return;
+        if (currentStep == 1 && selectedPO != null)
+        {
+            selectedIARItems = selectedPO.Items.Select(item => new IARItemData
+            {
+                ItemName       = item.ItemName,
+                Description    = item.Description,
+                Quantity       = item.Quantity,
+                Unit           = item.Unit,
+                UnitCost       = item.UnitCost,
+                Classification = string.Empty,
+                Category       = item.Category
+            }).ToList();
+            expandedIARItems = IarSvc.ExpandItemsForIndividualSerials(selectedIARItems);
+        }
+        currentStep++;
+    }
+
+    private void PreviousStep() { if (currentStep > 1) currentStep--; }
+
+    // ===== CONFIRM =====
+    private void ConfirmGenerateIAR()
+    {
+        if (selectedPO == null) return;
+        iarRecords.Insert(0, new IARRecord
+        {
+            IARNumber             = IarSvc.GenerateIARNumber(iarRecords.Count),
+            PONumber              = selectedPO.PONumber,
+            PRNumber              = selectedPO.PRNumber,
+            ORNumber              = orNumber,
+            ARNumber              = arNumber,
+            SupplierName          = selectedPO.SupplierName,
+            DateIssued            = DateTime.Now,
+            ItemsCount            = expandedIARItems.Count,
+            TotalAmount           = expandedIARItems.Sum(i => i.UnitCost * i.Quantity),
+            AcceptanceStatus      = acceptanceStatus,
+            Inspectors            = selectedInspectors.Where(i => !string.IsNullOrWhiteSpace(i)).ToList(),
+            InspectorRoles        = selectedInspectorRoles
+                                        .Take(selectedInspectors.Count(i => !string.IsNullOrWhiteSpace(i)))
+                                        .ToList(),
+            Receiver              = selectedReceiver,
+            ReceiverRole          = selectedReceiverRole,
+            RequisitioningOfficer = selectedPO.Office,
+            InspectionDate        = DateTime.Now,
+            Items                 = new List<IARItemData>(expandedIARItems)
+        });
+        CloseGenerateIARModal();
+    }
+
+    // ===== VIEW =====
+    private void ViewIARDetails(string iarNumber)
+    {
+        viewingIAR = iarRecords.FirstOrDefault(i => i.IARNumber == iarNumber);
+        if (viewingIAR != null)
+        {
+            viewingIARItems  = viewingIAR.Items ?? new List<IARItemData>();
+            showViewIARModal = true;
+        }
+    }
+
+    private void CloseViewIARModal()
+    {
+        showViewIARModal = false;
+        viewingIAR       = null;
+        viewingIARItems.Clear();
+    }
+
+    // ===== PRINT =====
+    private async Task PrintIAR()
+    {
+        try
+        {
+            if (viewingIAR == null) return;
+            if (viewingIARItems.Count == 0 && viewingIAR.Items?.Count > 0)
+                viewingIARItems = viewingIAR.Items.ToList();
+
+            var pdfBytes = IarSvc.GenerateIARPdf(viewingIAR, viewingIARItems);
+            var safeName = viewingIAR.IARNumber.Replace("/", "-").Replace("\\", "-");
+            var fileName = $"IAR_{safeName}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            var filePath = Path.Combine(FileSystem.AppDataDirectory, fileName);
+
+            await File.WriteAllBytesAsync(filePath, pdfBytes);
+
+#if WINDOWS
+            var psi = new System.Diagnostics.ProcessStartInfo(filePath) { UseShellExecute = true };
+            System.Diagnostics.Process.Start(psi);
+#else
+            await Share.RequestAsync(new ShareFileRequest
+            {
+                Title = $"IAR – {viewingIAR.IARNumber}",
+                File  = new ShareFile(filePath, "application/pdf")
+            });
+#endif
+        }
+        catch (Exception ex)
+        {
+            await Application.Current!.MainPage!.DisplayAlertAsync(
+                "PDF Generation Error",
+                $"{ex.GetType().Name}: {ex.Message}",
+                "OK");
+        }
+    }
+
+    // ===== SEARCH & PAGINATION =====
+    private List<IARRecord> FilteredIARRecords
+        => IarSvc.FilterIARRecords(iarRecords, searchTerm);
+
+    private List<IARRecord> PaginatedIARRecords
+        => FilteredIARRecords.Skip((currentPage - 1) * itemsPerPage).Take(itemsPerPage).ToList();
+
+    private int TotalPages => (int)Math.Ceiling(FilteredIARRecords.Count / (double)itemsPerPage);
+
+    private int StartPage
+    {
+        get
+        {
+            if (TotalPages <= 5) return 1;
+            if (currentPage <= 3) return 1;
+            if (currentPage >= TotalPages - 2) return TotalPages - 4;
+            return currentPage - 2;
+        }
+    }
+
+    private int EndPage
+    {
+        get
+        {
+            if (TotalPages <= 5) return TotalPages;
+            if (currentPage <= 3) return 5;
+            if (currentPage >= TotalPages - 2) return TotalPages;
+            return currentPage + 2;
+        }
+    }
+
+    private void FirstPage()        => currentPage = 1;
+    private void LastPage()         => currentPage = TotalPages;
+    private void NextPage()         { if (currentPage < TotalPages) currentPage++; }
+    private void PreviousPage()     { if (currentPage > 1) currentPage--; }
+    private void GoToPage(int page) => currentPage = page;
+}
